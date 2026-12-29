@@ -2,7 +2,9 @@ use proto::messages::FurnitureLabel;
 use render::DrawList;
 use room::furni::Layer;
 use ui::layout::Node;
-use ui::window::{Caret, Frame as UiFrame, Pointer, Window};
+use ui::param::PARENT_CONTEXT;
+use ui::skin::Rect;
+use ui::window::{Caret, Context, Frame as UiFrame, Window};
 
 use crate::content::UiContent;
 use crate::engine::assets::AssetStore;
@@ -16,6 +18,7 @@ const TEXT_FIELD_PADDING: i32 = 4;
 const INPUT: &str = "input";
 const SCROLLBAR: &str = "scrollbar";
 const PLACEHOLDER: &str = "placeholder";
+const LIST: &str = "itemlist_vertical";
 
 pub fn rows(layers: &[Layer]) -> Option<(i32, i32)> {
     layers.iter().map(|l| (l.y, l.y + i32::from(l.frame.h))).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
@@ -35,6 +38,8 @@ pub struct LabelView {
     window: Option<Window>,
     position: Option<(i32, i32)>,
     scale: i32,
+    scroll: i32,
+    caret: Option<usize>,
 }
 
 impl LabelView {
@@ -52,6 +57,8 @@ impl LabelView {
             window: None,
             position: None,
             scale: 1,
+            scroll: 0,
+            caret: None,
         }
     }
 
@@ -63,10 +70,16 @@ impl LabelView {
         &self.input
     }
 
+    fn outdate(&mut self) {
+        if let Some(window) = self.window.take() {
+            self.scroll = window.root.find(INPUT).map_or(0, |input| input.scroll);
+        }
+    }
+
     pub fn set_focused(&mut self, focused: bool) {
         if self.focused != focused {
-            self.focused = focused;
-            self.window = None;
+            (self.focused, self.caret) = (focused, None);
+            self.outdate();
         }
     }
 
@@ -74,7 +87,7 @@ impl LabelView {
         let text: String = text.chars().take(MAX_CHARS).collect();
         if self.input != text {
             self.input = text;
-            self.window = None;
+            self.outdate();
         }
     }
 
@@ -82,7 +95,7 @@ impl LabelView {
         if !self.can_modify {
             if self.input != self.data.text {
                 self.input.clone_from(&self.data.text);
-                self.window = None;
+                self.outdate();
             }
             return None;
         }
@@ -115,14 +128,15 @@ impl LabelView {
         }
         let saved = if open { None } else { self.save_if_changed() };
         self.open = open;
-        self.window = None;
+        self.outdate();
+        self.scroll = 0;
         saved
     }
 
     pub fn set_hovered(&mut self, hovered: bool) {
         if self.hovered != hovered {
             self.hovered = hovered;
-            self.window = None;
+            self.outdate();
         }
     }
 
@@ -137,7 +151,7 @@ impl LabelView {
         if !keep || !self.can_modify {
             self.input.clone_from(&self.data.text);
         }
-        self.window = None;
+        self.outdate();
     }
 
     pub fn input_hit(&self, x: i32, y: i32) -> bool {
@@ -163,16 +177,20 @@ impl LabelView {
         if let Some(n) = root.find_mut(PLACEHOLDER) {
             n.visible = placeholder;
         }
-        let mut window = Window::new(root);
+        let mut window = Window::new(root).in_context(Context::Room);
+        window.anchored = true;
         window.arrange();
-        let overflow = self.size_input(&mut window, ui, text);
-        window.show(SCROLLBAR, overflow);
-        self.overflows = overflow;
+        let height = self.size_input(&mut window, ui, text);
+        self.overflows = window.root.find(INPUT).is_some_and(|input| height > input.rect.h);
+        window.show(SCROLLBAR, self.overflows);
+        if self.overflows {
+            scrolled(&mut window, height, self.scroll);
+        }
         self.window = Some(window);
     }
 
-    fn size_input(&self, window: &mut Window, ui: &UiContent, text: &mut TextCache) -> bool {
-        let Some(input) = window.node_mut(INPUT) else { return false };
+    fn size_input(&self, window: &mut Window, ui: &UiContent, text: &mut TextCache) -> i32 {
+        let Some(input) = window.node_mut(INPUT) else { return 0 };
         input.caption.clone_from(&self.input);
         input.vars.insert("word_wrap".into(), "false".into());
         input.set_caret(Caret::when(self.focused));
@@ -192,7 +210,7 @@ impl LabelView {
         let (dw, dh) = (width - before.0, height - before.1);
         let root: &mut Node = &mut window.root;
         root.resize(root.rect.w + dw, root.rect.h + dh);
-        wanted_h > max_h
+        wanted_h
     }
 
     pub fn place(&mut self, location: (f64, f64), top: Option<f64>, scale: i32) {
@@ -216,21 +234,66 @@ impl LabelView {
             return;
         }
         let r = window.root.rect;
-        window.origin = (x - r.x, y - r.y);
+        (window.origin, window.magnified) = ((x - r.x, y - r.y), self.scale);
+        if interactive {
+            WindowPainter::new(ui, assets, text, out).window(window, frame);
+            self.follow_caret(text);
+            return;
+        }
         let start = out.quads.len();
         WindowPainter::new(ui, assets, text, out).paint_tree(&window.root, window.origin);
         scale_quads(&mut out.quads[start..], (x as f32, y as f32), self.scale);
-        if interactive {
-            let s = self.scale;
-            frame.claim_rect(ui::skin::Rect::new(x, y, r.w * s, r.h * s), Pointer::Arrow);
+    }
+
+    fn follow_caret(&mut self, text: &TextCache) {
+        let caret = text.field.selection.caret;
+        if !self.focused || self.caret.replace(caret) == Some(caret) {
+            return;
+        }
+        let Some(window) = self.window.as_mut() else { return };
+        let (Some(seen), line) = (window.rect_of(INPUT), text.field.layout.caret_rect(caret)) else { return };
+        let (above, below) = (seen.y - line.y as i32, (line.y + line.height).ceil() as i32 - (seen.y + seen.h));
+        if let Some(input) = window.node_mut(INPUT).filter(|input| input.scrolled && (above > 0 || below > 0)) {
+            input.scroll += if above > 0 { -above } else { below };
+            window.arrange();
         }
     }
+}
+
+fn scrolled(window: &mut Window, height: i32, scroll: i32) {
+    let Some(input) = window.node_mut(INPUT) else { return };
+    let mut text = input.clone();
+    (text.name, text.params) = (Default::default(), PARENT_CONTEXT);
+    (text.rect, text.height_limits) = (Rect::new(0, 0, input.rect.w, height), (0, 0));
+    let (name, rect, params) = (input.name.clone(), input.rect, input.params);
+    *input =
+        Node { kind: LIST.into(), name, rect, params, clipping: true, scrolled: true, scroll, children: vec![text], ..Node::default() };
+    window.arrange();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use proto::messages::{LABEL_DEFAULT_COLOR, LABEL_VISIBILITY_EVERYONE};
+
+    #[test]
+    fn a_long_text_scrolls_with_its_bar() {
+        let mut window = Window::new(crate::views::fixture(include_str!("views/furniture_label.html")));
+        let lift = Node { name: "slider_bar".into(), rect: Rect::new(0, 0, 9, 9), ..Node::default() };
+        let track = Node { name: "slider_track".into(), rect: Rect::new(0, 0, 9, 200), children: vec![lift], ..Node::default() };
+        window.node_mut(SCROLLBAR).unwrap().children = vec![track];
+        window.root.resize(200, 280);
+        let seen = window.root.find(INPUT).map(|input| input.rect).unwrap();
+        scrolled(&mut window, seen.h * 2, 0);
+        let shown = &window.root.find(INPUT).unwrap().children[0];
+        assert_eq!((shown.rect.h, shown.params & PARENT_CONTEXT), (seen.h * 2, PARENT_CONTEXT), "the field cuts the whole text");
+        let lift = |window: &Window| window.root.find("slider_bar").map(|lift| lift.rect).unwrap();
+        assert_eq!((lift(&window).y, lift(&window).h), (0, 100), "half of the text is seen");
+        window.node_mut(INPUT).unwrap().scroll = i32::MAX / 2;
+        window.arrange();
+        assert_eq!(window.root.find(INPUT).unwrap().scroll, seen.h);
+        assert_eq!(lift(&window).y, 100, "it is at the end");
+    }
 
     fn label(text: &str) -> FurnitureLabel {
         FurnitureLabel {

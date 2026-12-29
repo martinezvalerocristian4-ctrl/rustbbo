@@ -122,6 +122,7 @@ impl<'a> WindowPainter<'a> {
         }
         window.added_height = if window.visible && is_framed(&window.root) { frame.guests.make(window.id()) } else { 0 };
         let floor = if window.added_height > 0 { frame.guests.floor } else { 0 };
+        let composed_at = window.origin;
         window.pointer(frame);
         if let Some(dress) = self.dress.filter(|_| window.take_relit()) {
             dress(window);
@@ -141,7 +142,7 @@ impl<'a> WindowPainter<'a> {
             if self.holes.reveal(self.out, &mut frame.placeholder, now) {
                 self.out.retained.forget(Slot::Window(window.id()).id());
             }
-            self.out.quads.extend_from_slice(self.content);
+            self.out.quads.extend(carried(self.content, composed_at, window.origin));
             self.fade_old_look(window, now);
             self.read_texts(window);
             let bounds = window.bounds();
@@ -415,10 +416,23 @@ impl<'a> WindowPainter<'a> {
     }
 }
 
+fn carried(content: &[Quad], from: (i32, i32), to: (i32, i32)) -> impl Iterator<Item = Quad> + '_ {
+    let (dx, dy) = ((to.0 - from.0) as f32, (to.1 - from.1) as f32);
+    content.iter().map(move |quad| quad.translated(dx, dy))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use render::atlas::TexRect;
+
+    #[test]
+    fn what_was_composed_before_the_window_moved_goes_with_it() {
+        let text = [Quad::sprite(TexRect::default(), 30.0, 40.0, false), Quad::sprite(TexRect::default(), 90.0, 40.0, false)];
+        let origins: Vec<[f32; 2]> = carried(&text, (10, 10), (7, 22)).map(|quad| quad.origin).collect();
+        assert_eq!(origins, [[27.0, 52.0], [87.0, 52.0]]);
+        assert!(carried(&text, (10, 10), (10, 10)).zip(&text).all(|(quad, before)| quad.origin == before.origin));
+    }
 
     #[test]
     fn pending_and_filtered_quads_are_never_retained() {

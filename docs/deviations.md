@@ -66,6 +66,13 @@ To add one, write its entry in the area it belongs to, in the same commit as the
   teclado".
 - **Code**: `width_for_title` in `game_wired/dialogs/keyboard.rs`.
 
+### The values of a highlighted variable
+
+- **Here**: the bubbles with the value over each user and furni belong to the room, so every window, menu and card is seen over them.
+- **Reference**: `VariableInfoBubbleView` puts them among the windows and brings them to the front, so they cover the window where the
+  variable was chosen.
+- **Code**: `game_wired::menu::bubbles`.
+
 ### The inspector of the wired while its variables are asked again
 
 - **Here**: the values that are already shown stay until the new ones arrive.

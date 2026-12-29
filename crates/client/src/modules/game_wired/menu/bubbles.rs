@@ -112,7 +112,7 @@ impl Bubbles {
                     }
                 }
                 None => {
-                    let mut window = Window::new(template.clone()).in_context(Context::Popups);
+                    let mut window = Window::new(template.clone()).in_context(Context::Room);
                     set_caption(&mut window.root, "value", value.clone());
                     window.visible = false;
                     self.bubbles.push(Bubble { holder: *holder, window, stack: VecDeque::new(), max_stack: 0.0, active: false });
@@ -141,6 +141,24 @@ impl Bubbles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cards_and_the_window_of_the_wired_are_seen_over_the_bubbles() {
+        let mut bubbles = Bubbles::default();
+        bubbles.sync(&Node::default(), &[(Holder::Floor(1), "7".into())]);
+        let bubble = &mut bubbles.bubbles[0].window;
+        bubble.visible = true;
+        let (card, menu) = (Window::new(Node::default()).in_context(Context::Widgets), Window::new(Node::default()));
+        let mut desktop = ui::window::Frame::default();
+        desktop.begin();
+        for (quad, window) in [&card, &*bubble, &menu].into_iter().enumerate() {
+            window.claim(&mut desktop, quad..quad + 1);
+        }
+        desktop.end();
+        let mut painted = vec!["card", "bubble", "menu"];
+        desktop.restack(&mut painted, &mut Vec::new());
+        assert_eq!(painted, ["bubble", "card", "menu"]);
+    }
 
     #[test]
     fn bubbles_settle_slowly_when_their_holder_shrinks() {
