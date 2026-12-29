@@ -38,7 +38,7 @@ impl AvatarMenu {
             if let Some(index) = self.unit {
                 ctx.emit(Event::ClientLink(inspect_unit_link(index)));
             }
-            return self.close(ctx);
+            return self.dismiss();
         }
         match own::act(ctx, button, flag(ctx, "avatar.expression.67.enabled")) {
             own::Outcome::Switch(mode) => {
@@ -50,7 +50,7 @@ impl AvatarMenu {
                 self.own_mode = own::Mode::Normal;
                 self.configure(ctx);
             }
-            own::Outcome::Done => self.close(ctx),
+            own::Outcome::Done => self.dismiss(),
             own::Outcome::Kept => {}
         }
     }
@@ -107,7 +107,7 @@ impl AvatarMenu {
             Action::WiredInspect => ctx.emit(Event::ClientLink(inspect_unit_link(index))),
         }
         if action.closes(self.info.respect_left) {
-            self.close(ctx);
+            self.dismiss();
         } else {
             self.configure(ctx);
         }
@@ -140,7 +140,7 @@ impl AvatarMenu {
                 }
             }
         }
-        self.close(ctx);
+        self.dismiss();
     }
 
     pub(super) fn skills(&mut self, ctx: &mut Ctx, update: BotSkillListUpdate) {
@@ -165,18 +165,15 @@ impl AvatarMenu {
             if let Some(id) = self.unit.and_then(|i| ctx.state.units.get(i)).map(|u| u.info.web_id) {
                 ctx.post(&GetExtendedProfile { user_id: id, open: true });
             }
-            self.close(ctx);
-            return;
+            return self.dismiss();
         }
         if matches!(self.kind, Kind::Pet | Kind::OwnPet) && has(&path, "profile_link") {
-            self.pet_profile(ctx);
-            self.close(ctx);
-            return;
+            return self.pet_profile(ctx);
         }
         let Some(button) = crate::widgets::context_menu::buttons::clicked_button(&path).map(str::to_string) else { return };
         if let Some(entry) = MenuAdditions::entry(&button) {
             ctx.emit(Event::Addition(AdditionUse::MenuEntry(entry)));
-            return self.close(ctx);
+            return self.dismiss();
         }
         match self.kind {
             Kind::Own => self.act_own(ctx, &button),

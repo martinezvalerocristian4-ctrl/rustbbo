@@ -50,6 +50,13 @@ impl Example {
         }
     }
 
+    #[command("backup")]
+    fn copy_file(&mut self) {
+        if let Some(bytes) = Storage.read_bytes("large.bin") {
+            Storage.write_bytes("copy.bin", &bytes);
+        }
+    }
+
     #[window("Example", width = 320)]
     #[command("example")]
     fn panel(&mut self, ui: &mut Ui) {

@@ -10,6 +10,7 @@ enum Taken {
     AsWritten,
     Text,
     Tile,
+    Bytes,
 }
 
 struct Argument {
@@ -24,7 +25,7 @@ impl Argument {
     fn parameter(&self) -> TokenStream {
         let Self { name, given, .. } = self;
         match self.taken {
-            Taken::AsWritten => quote!(#name: #given),
+            Taken::AsWritten | Taken::Bytes => quote!(#name: #given),
             Taken::Text => quote!(#name: impl ::std::string::ToString),
             Taken::Tile => quote!(#name: impl ::core::convert::Into<#given>),
         }
@@ -36,6 +37,50 @@ impl Argument {
             Taken::AsWritten => TokenStream::new(),
             Taken::Text => quote!(let #name = #name.to_string();),
             Taken::Tile => quote!(let #name: #given = #name.into();),
+            Taken::Bytes => quote!(let #name = ::serde_bytes::Bytes::new(#name);),
+        }
+    }
+
+    fn field(&self) -> TokenStream {
+        let Self { name, kept, .. } = self;
+        match self.taken {
+            Taken::Bytes => quote!(#[serde(with = "serde_bytes")] #name: #kept),
+            Taken::AsWritten | Taken::Text | Taken::Tile => quote!(#name: #kept),
+        }
+    }
+}
+
+struct Reply {
+    given: Type,
+    is_file: bool,
+}
+
+impl Reply {
+    fn of(output: &ReturnType) -> Self {
+        let given = match output {
+            ReturnType::Default => parse_quote!(()),
+            ReturnType::Type(_, reply) => (**reply).clone(),
+        };
+        Self { is_file: given == parse_quote!(Option<Vec<u8>>), given }
+    }
+
+    fn asked(&self, gate: &Ident, call: &TokenStream) -> TokenStream {
+        let request = quote!(crate::guest::request::<crate::permission::gates::#gate, _, _>(&#call));
+        if self.is_file {
+            quote! {
+                let file: Option<::serde_bytes::ByteBuf> = #request;
+                file.map(::serde_bytes::ByteBuf::into_vec)
+            }
+        } else {
+            request
+        }
+    }
+
+    fn answered(&self, answer: &TokenStream) -> TokenStream {
+        if self.is_file {
+            quote!(crate::wire::encode(&#answer.map(::serde_bytes::ByteBuf::from)))
+        } else {
+            quote!(crate::wire::encode(&#answer))
         }
     }
 }
@@ -58,6 +103,7 @@ fn argument(input: &FnArg) -> syn::Result<Argument> {
     let taken = match &given {
         Type::Reference(lent) if *lent.elem == parse_quote!(str) => Taken::Text,
         tile if *tile == parse_quote!(Tile) => Taken::Tile,
+        bytes if *bytes == parse_quote!(&[u8]) => Taken::Bytes,
         _ => Taken::AsWritten,
     };
     Ok(Argument { name: name.ident.clone(), given, kept, is_lent, taken })
@@ -81,16 +127,14 @@ pub fn expand(handle: &Ident, mut item: ItemTrait) -> syn::Result<TokenStream> {
         let (method, variant) = (&function.sig.ident, pascal(&function.sig.ident));
         let arguments = function.sig.inputs.iter().skip(1).map(argument).collect::<syn::Result<Vec<_>>>()?;
         let names: Vec<_> = arguments.iter().map(|a| &a.name).collect();
-        let kept: Vec<_> = arguments.iter().map(|a| &a.kept).collect();
+        let fields = arguments.iter().map(Argument::field);
         let (parameters, taken) = (arguments.iter().map(Argument::parameter), arguments.iter().map(Argument::read));
         let passed = arguments.iter().map(|Argument { name, is_lent, .. }| if *is_lent { quote!(&#name) } else { quote!(#name) });
-        let reply: Type = match &function.sig.output {
-            ReturnType::Default => parse_quote!(()),
-            ReturnType::Type(_, reply) => (**reply).clone(),
-        };
-        let is_read = reply != parse_quote!(());
+        let answer = Reply::of(&function.sig.output);
+        let reply = &answer.given;
+        let is_read = *reply != parse_quote!(());
         let gate = permission.as_ref().map_or_else(|| format_ident!("Free"), Clone::clone);
-        variants.push(quote!(#variant { #(#names: #kept),* }));
+        variants.push(quote!(#variant { #(#fields),* }));
         let text = method.to_string();
         let title = format!("{handle}.{text}");
         let held = (!is_read && !is_drawn).then(|| {
@@ -99,6 +143,7 @@ pub fn expand(handle: &Ident, mut item: ItemTrait) -> syn::Result<TokenStream> {
             })
         });
         let tracked = if held.is_some() { quote!(#[track_caller]) } else { quote!(#[cfg_attr(not(target_family = "wasm"), track_caller)]) };
+        let request = answer.asked(&gate, &quote!((crate::api::Area::#handle, #index, #(#names,)*)));
         methods.push(quote! {
             #[doc = #help]
             #[allow(clippy::too_many_arguments)]
@@ -106,10 +151,11 @@ pub fn expand(handle: &Ident, mut item: ItemTrait) -> syn::Result<TokenStream> {
             pub fn #method(&self, #(#parameters),*) -> #reply {
                 #held
                 #(#taken)*
-                crate::guest::request::<crate::permission::gates::#gate, _, _>(&(crate::api::Area::#handle, #index, #(#names,)*))
+                #request
             }
         });
-        answers.push(quote!(#call::#variant { #(#names),* } => crate::wire::encode(&host.#method(#(#passed),*))));
+        let answered = answer.answered(&quote!(host.#method(#(#passed),*)));
+        answers.push(quote!(#call::#variant { #(#names),* } => #answered));
         let need = permission.as_ref().map_or_else(|| quote!(None), |p| quote!(Some(crate::permission::Permission::#p)));
         needs.push(quote!(Self::#variant { .. } => #need));
         reads.push(quote!(Self::#variant { .. } => #is_read));

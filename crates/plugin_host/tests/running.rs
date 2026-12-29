@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use plugin_host::{Engine, Fault, Machine};
 use plugins::actions::Argument;
-use plugins::api::Call;
+use plugins::api::{Call, StorageHost};
 use plugins::events::{Line, Walk};
 use plugins::message::{Input, Output};
 use plugins::objects::{Gender, Look, User};
@@ -48,7 +48,7 @@ fn line(text: &str) -> Input {
 #[test]
 fn it_says_what_it_does_and_what_it_needs() {
     let machine = open();
-    assert_eq!((machine.description().heard.len(), machine.description().actions.len()), (2, 5));
+    assert_eq!((machine.description().heard.len(), machine.description().actions.len()), (2, 6));
     let mut permissions = machine.permissions().to_vec();
     permissions.sort_by_key(|permission| permission.name());
     assert_eq!(permissions, [Permission::Chat, Permission::Look, Permission::Users]);
@@ -83,6 +83,36 @@ fn an_action_changes_what_happens_later() {
         })
         .expect("done");
     assert_eq!(calls, 1);
+}
+
+struct Disk {
+    file: Vec<u8>,
+    copy: Vec<u8>,
+}
+
+impl StorageHost for Disk {
+    fn read_bytes(&mut self, _: &str) -> Option<Vec<u8>> {
+        Some(self.file.clone())
+    }
+
+    fn write_bytes(&mut self, _: &str, bytes: &[u8]) -> bool {
+        self.copy = bytes.to_vec();
+        true
+    }
+
+    fn delete(&mut self, _: &str) {}
+
+    fn names(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+#[test]
+fn a_large_file_is_read_and_written_in_one_go() {
+    let mut disk = Disk { file: (0..=u8::MAX).cycle().take(3 << 20).collect(), copy: Vec::new() };
+    let mut client = |call| if let Call::Storage(call) = call { call.answer(&mut disk) } else { nobody(call) };
+    open().ask(&act("copy_file", Argument::Nothing), &mut client).expect("it is within the work of a message");
+    assert!(disk.copy == disk.file, "{} bytes of {}", disk.copy.len(), disk.file.len());
 }
 
 #[test]

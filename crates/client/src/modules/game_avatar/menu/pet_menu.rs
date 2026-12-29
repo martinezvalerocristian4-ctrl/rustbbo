@@ -170,7 +170,7 @@ impl AvatarMenu {
             Action::BuySaddle => open_shop(ctx, SADDLE_CATEGORY, pet::HORSE),
             Action::Breed => {}
         }
-        self.close(ctx);
+        self.dismiss();
     }
 
     pub(super) fn pet_profile(&mut self, ctx: &mut Ctx) {

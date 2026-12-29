@@ -66,7 +66,7 @@ fn format_now() -> Vec<String> {
     let sent = (0..).zip(Outgoing::ALL).map(|(at, name): (u16, _)| format!("Asked Outgoing[{at}] {}", name.name()));
     let permissions = Permission::ALL.iter().map(|permission| format!("Asked permission {}", permission.name()));
     let lines: BTreeSet<_> = asked.into_iter().chain(told).chain(heard).chain(packets).chain(sent).chain(permissions).collect();
-    lines.into_iter().collect()
+    lines.iter().map(|line| as_it_travels(line)).collect()
 }
 
 struct Published {
@@ -74,6 +74,10 @@ struct Published {
     api: u32,
     additions: u32,
     lines: BTreeSet<String>,
+}
+
+fn as_it_travels(line: &str) -> String {
+    line.replace("[u8]", "bytes")
 }
 
 fn written(lines: &[String]) -> String {
@@ -86,7 +90,7 @@ fn read(text: &str) -> Option<Published> {
     let mut lines = text.lines();
     let mut head = lines.next()?.split(' ');
     let (client, api, additions) = (head.next()?.to_owned(), head.next()?.parse().ok()?, head.next()?.parse().ok()?);
-    Some(Published { client, api, additions, lines: lines.map(str::to_owned).collect() })
+    Some(Published { client, api, additions, lines: lines.map(as_it_travels).collect() })
 }
 
 fn reaches_who_asked(line: &str) -> bool {
@@ -133,6 +137,15 @@ fn the_plugins_people_have_go_on_working() {
     }
     let is_written = published.map_or(VERSION.starts_with(LAST_WITHOUT_PLUGINS), |published| published.client == VERSION);
     assert!(is_written, "the client {VERSION} is about to be published: keep its format with `{HOW}`");
+}
+
+#[test]
+fn a_file_travels_the_same_byte_by_byte_and_whole() {
+    let file: Vec<u8> = (0..=u8::MAX).cycle().take(1_000).collect();
+    let whole = Some(serde_bytes::ByteBuf::from(file.clone()));
+    let travelled = plugins::wire::encode(&Some(&file));
+    assert_eq!(plugins::wire::encode(&whole), travelled);
+    assert_eq!(plugins::wire::decode(&travelled), Some(whole));
 }
 
 #[cfg(test)]

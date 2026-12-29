@@ -17,7 +17,7 @@ impl<T: DeserializeOwned> Received for T {}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Answer {
     /// It worked, and this is what it sent.
-    Fine(Vec<u8>),
+    Fine(#[serde(with = "serde_bytes")] Vec<u8>),
     /// The page said no, with this number: 404 when it does not exist.
     Refused(u16),
     /// It was not possible to ask, and why.
@@ -44,6 +44,7 @@ pub struct WebReply {
     /// nothing answered, and `failure` says why.
     pub status: u16,
     /// What it sent.
+    #[serde(with = "serde_bytes")]
     pub body: Vec<u8>,
     /// Its headers that a plugin may read, with the name in lower case: `content-type`, `retry-after`, `x-ratelimit-…`, `etag`,
     /// `last-modified` and `location`.

@@ -280,7 +280,7 @@ impl Events for Diary {
 ```
 
 `Storage.save` and `Storage.load` write and read anything that a setting can be. `Storage.read_bytes` and
-`Storage.write_bytes` are for bytes as they are.
+`Storage.write_bytes` are for bytes as they are, and a file of several MB goes in one call.
 
 - A name has letters, numbers, dashes, dots and `_`. There are no folders.
 - All the files together can have 8 MB, and there can be 200.

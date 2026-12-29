@@ -9,6 +9,7 @@ pub struct PacketIn {
     /// Which one it is.
     pub name: Incoming,
     /// Its fields as they travel.
+    #[serde(with = "serde_bytes")]
     pub body: Vec<u8>,
 }
 
@@ -19,6 +20,7 @@ pub struct PacketOut {
     /// Which one it is.
     pub name: Outgoing,
     /// Its fields as they travel.
+    #[serde(with = "serde_bytes")]
     pub body: Vec<u8>,
 }
 

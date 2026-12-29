@@ -261,6 +261,8 @@ impl Source {
             Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) && !is_hidden(&item.attrs) => {
                 let variants = item.variants.iter().filter(|variant| !is_hidden(&variant.attrs)).map(|variant| {
                     let carried = if variant.fields.is_empty() { String::new() } else { written(&variant.fields) };
+                    let attributes = variant.fields.iter().flat_map(|field| &field.attrs);
+                    let carried = attributes.fold(carried, |text, attribute| text.replace(&format!("{} ", written(attribute)), ""));
                     Row { code: format!("{}{carried}", variant.ident), help: help(&variant.attrs) }
                 });
                 let variants = variants.collect();

@@ -1,6 +1,9 @@
 use ui::layout::Node;
+use ui::skin::Rect;
 use ui::window::Window;
 
+use super::pet;
+use super::pet_menu::PetMenu;
 use super::{AvatarMenu, Kind};
 use crate::engine::Engine;
 use crate::engine::pick::Target;
@@ -144,6 +147,49 @@ fn a_second_click_on_a_user_closes_the_menu_and_keeps_the_user_selected() {
         menu.event(&mut ctx, &Event::Selected(Some(Target::Unit(7))));
         assert_eq!((menu.window.is_none(), menu.unit.is_none()), (is_closed, is_closed), "{kind:?}");
         assert_eq!(ctx.state.selected, Some(Target::Unit(7)));
+    }
+}
+
+#[test]
+fn menu_actions_leave_the_unit_selected_until_the_room_is_clicked() {
+    for (kind, item) in [
+        (Kind::User, "whisper"),
+        (Kind::User, "profile_link"),
+        (Kind::User, "addition_0"),
+        (Kind::Own, "wave"),
+        (Kind::Own, "profile_link"),
+        (Kind::RentableBot, "dance"),
+        (Kind::OwnPet, "train"),
+        (Kind::Pet, "respect"),
+        (Kind::OwnPet, "profile_link"),
+        (Kind::Pet, "profile_link"),
+    ] {
+        let mut engine = Engine::new(Settings::default(), |_| {});
+        let mut unit = standing_unit();
+        let index = unit.info.index;
+        let is_pet = matches!(kind, Kind::Pet | Kind::OwnPet);
+        unit.info.kind = match kind {
+            Kind::RentableBot => UnitKind::RentableBot,
+            Kind::Pet | Kind::OwnPet => UnitKind::Pet,
+            _ => UnitKind::User,
+        };
+        engine.state.units.map.insert(index, unit);
+        let selected = Some(Target::Unit(index));
+        engine.state.selected = selected;
+        let rect = Rect::new(0, 0, 20, 20);
+        let button = Node { kind: "button".into(), name: "button".into(), rect, ..Node::default() };
+        let row = Node { name: item.into(), rect, children: vec![button], ..Node::default() };
+        let mut menu = AvatarMenu {
+            window: Some(Window::new(row)),
+            unit: Some(index),
+            kind,
+            pet: is_pet.then(|| PetMenu { info: Default::default(), pet_type: pet::DOG, mode: pet::Mode::Normal, respect_left: 1 }),
+            ..AvatarMenu::default()
+        };
+        let mut ctx = Ctx { state: &mut engine.state, bus: &mut engine.modules.bus, module: "game_avatar_menu" };
+        menu.click(&mut ctx, 10, 10);
+        assert_eq!(ctx.state.selected, selected, "{kind:?} {item}");
+        assert_eq!(menu.window.is_some(), is_pet && item == "profile_link", "{kind:?} {item}");
     }
 }
 
