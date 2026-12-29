@@ -701,8 +701,8 @@ impl Notes {
 
 ## Put your friends in folders
 
-Create the folders in the settings of the plugin. A click on one in the friend bar opens it or closes it, and the
-button in the card of a friend says in which ones they are.
+Create the folders in the settings of the plugin, and choose the colour and the icon of each one. A click on one in the friend bar
+opens it or closes it, and the button in the card of a friend says in which ones they are.
 
 ```rust
 #[saved]
@@ -711,6 +711,7 @@ struct Folder {
     name: String,
     #[default(Color::BLUE)]
     color: Color,
+    icon: Option<Icon>,
     friends: Vec<i32>,
     is_open: bool,
 }
@@ -718,8 +719,6 @@ struct Folder {
 #[plugin]
 struct Folders {
     folders: Vec<Folder>,
-    #[skip]
-    who: Friend,
 }
 
 #[events]
@@ -727,10 +726,8 @@ impl Events for Folders {
     fn settings_changed(&mut self) {
         FriendBar.arrange(|bar| {
             for (number, folder) in (0..).zip(&self.folders) {
-                bar.tab(number, &folder.name).color(folder.color).frame(folder.color).holding(&folder.friends);
-                for friend in folder.friends.iter().filter(|_| folder.is_open) {
-                    bar.friend(*friend).frame(folder.color);
-                }
+                let tab = bar.tab(number, &folder.name).color(folder.color).icon(folder.icon.clone());
+                tab.holding(&folder.friends).open(folder.is_open);
             }
         });
     }
@@ -745,24 +742,15 @@ impl Events for Folders {
 #[actions]
 impl Folders {
     #[menu(Menu::Friend, "Put in a folder", icon = "icon.png")]
-    fn choose(&mut self, friend: Friend) {
-        self.who = friend;
-        Self::CHOOSER.open();
-    }
-
     #[window("Folders", width = 220)]
-    fn chooser(&mut self, ui: &mut Ui) {
-        ui.text(&self.who.name).bold();
+    fn chooser(&mut self, ui: &mut Ui, friend: Friend) {
+        ui.text(&friend.name).bold();
         for (number, folder) in self.folders.iter_mut().enumerate() {
-            let mut is_in = folder.friends.contains(&self.who.id);
-            let changed = ui.id(number, |ui| ui.toggle(&folder.name, &mut is_in).changed());
-            if changed {
-                folder.friends.retain(|friend| *friend != self.who.id);
-                folder.friends.extend(is_in.then_some(self.who.id));
+            let mut is_in = folder.friends.contains(&friend.id);
+            if ui.id(number, |ui| ui.toggle(&folder.name, &mut is_in).changed()) {
+                folder.friends.retain(|id| *id != friend.id);
+                folder.friends.extend(is_in.then_some(friend.id));
             }
-        }
-        if ui.button("New folder").clicked() {
-            self.folders.push(Folder { friends: vec![self.who.id], ..Folder::default() });
         }
     }
 
@@ -771,13 +759,13 @@ impl Folders {
         let mut gone = None;
         for (number, folder) in self.folders.iter_mut().enumerate() {
             ui.id(number, |ui| {
-                ui.row(|ui| {
-                    ui.input("", &mut folder.name).placeholder("Name");
-                    ui.color("", &mut folder.color);
-                    if ui.link("Delete").clicked() {
-                        gone = Some(number);
-                    }
-                });
+                ui.input("Name", &mut folder.name);
+                ui.color("Colour", &mut folder.color);
+                ui.icon("Icon", &mut folder.icon, &[image!("icon.png")]);
+                if ui.link("Delete").clicked() {
+                    gone = Some(number);
+                }
+                ui.separator();
             });
         }
         if let Some(number) = gone {

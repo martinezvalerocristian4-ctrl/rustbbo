@@ -125,23 +125,29 @@ impl Plugins {
         }
     }
 
-    pub fn toggle(&mut self, ctx: &mut Ctx, index: usize, action: usize) {
-        if self.interface.position(&self.running[index].about().id, action).is_some() {
-            self.close(ctx, index, action);
-        } else {
-            self.open(ctx, index, action);
+    pub fn toggle(&mut self, ctx: &mut Ctx, index: usize, action: usize, given: Argument) {
+        let receives = self.running[index].action(action).is_some_and(|action| !action.parameters.is_empty());
+        let given = if receives { given } else { Argument::Nothing };
+        match self.interface.position(&self.running[index].about().id, action) {
+            Some(window) if self.interface.windows[window].given == given => self.close(ctx, index, action),
+            Some(window) => {
+                self.interface.windows[window].given = given;
+                self.interface.windows[window].raise(ctx);
+                self.touch(ctx, View::Window(window), None);
+            }
+            None => self.open(ctx, index, action, given),
         }
     }
 
-    fn open(&mut self, ctx: &mut Ctx, index: usize, action: usize) {
+    fn open(&mut self, ctx: &mut Ctx, index: usize, action: usize, given: Argument) {
         if let Some(window) = self.interface.position(&self.running[index].about().id, action) {
             return self.interface.windows[window].raise(ctx);
         }
-        let (widgets, wishes) = self.running[index].view(ctx, action, Argument::Nothing, None);
+        let (widgets, wishes) = self.running[index].view(ctx, action, given.clone(), None);
         let plugin = &self.running[index];
         let place = plugin.window_place(action);
         if let Some(window) = widgets.and_then(|widgets| PluginWindow::open(ctx, plugin, action, widgets, place)) {
-            self.interface.windows.push(window);
+            self.interface.windows.push(window.about(given));
         }
         self.grant(ctx, index, wishes);
     }
@@ -207,7 +213,7 @@ impl Plugins {
         match wish {
             Wish::Close(page) if !self.interface.closing.contains(&page) => self.interface.closing.push_back(page),
             Wish::Show { window, shown } => match self.running[index].window_named(&window) {
-                Some(action) if shown => self.open(ctx, index, action),
+                Some(action) if shown => self.open(ctx, index, action, Argument::Nothing),
                 Some(action) => self.close(ctx, index, action),
                 None => {}
             },

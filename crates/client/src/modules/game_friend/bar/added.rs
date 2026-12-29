@@ -1,12 +1,18 @@
-use render::{DrawList, Quad, TexRect};
+use assets::gamedata::color_index;
+use render::{Clip, DrawList, Quad, TexRect};
 use ui::layout::{Node, TOOL_TIP_CAPTION};
 use ui::skin::Rect;
 use ui::window::Window;
 
 use super::strip::{BarFriend, TAB_HEIGHT, Tab};
-use crate::additions::{BarPlan, FITS_WHOLE, MenuEntry, OwnTab};
+use crate::additions::{BarPlan, FITS_WHOLE, MenuEntry, OwnTab, TabIcon};
+use crate::engine::assets::AssetStore;
+use crate::host::Boot;
+use crate::imaging::badge_display::badge_url;
+use crate::imaging::furni_image::FurniImages;
+use crate::imaging::product_icon::centred_image;
 
-const ICON: Rect = Rect { x: 13, y: 23, w: 24, h: 24 };
+const ICON: Rect = Rect { x: 9, y: 19, w: 32, h: 32 };
 const BUTTON: &str = "added_";
 const USUAL_BUTTON: &str = "btn_chat";
 const USUAL_BUTTONS: usize = 3;
@@ -29,6 +35,37 @@ fn mixed(color: u32, with: u32, percent: u32) -> u32 {
 
 pub fn lit(color: u32) -> u32 {
     mixed(color, WHITE, LIT)
+}
+
+pub fn icon_slot(id: u32) -> String {
+    format!("icon_{id}")
+}
+
+fn centred(image: TexRect) -> Quad {
+    let (w, h) = (i32::from(image.w), i32::from(image.h));
+    let middle = [(ICON.w / 2) as f32, (ICON.h / 2) as f32];
+    match w > ICON.w || h > ICON.h {
+        true => Quad::halved(image, -w / 2, -h / 2, false).translated(middle[0], middle[1]),
+        false => centred_image(image, middle),
+    }
+}
+
+pub fn draw_icon(icon: &TabIcon, furni: &mut FurniImages, boot: &Boot, assets: &mut AssetStore, out: &mut Vec<Quad>) -> bool {
+    out.clear();
+    match icon {
+        TabIcon::Image(key) => out.extend(assets.peek_image(key).map(centred)),
+        TabIcon::Badge(code) => {
+            let badge = badge_url(code);
+            out.extend(assets.image(&badge, || boot.content.ui.url(&badge)).map(centred));
+        }
+        TabIcon::Furni(class) => {
+            let middle = [(ICON.w / 2) as f32, (ICON.h / 2) as f32];
+            furni.icon(assets, &boot.gamedata, class, color_index(class), middle, out);
+        }
+    }
+    let inside = Clip::Rect { x: 0.0, y: 0.0, w: ICON.w as f32, h: ICON.h as f32 };
+    out.iter_mut().for_each(|quad| *quad = quad.clip(inside));
+    !out.is_empty()
 }
 
 fn held<'a>(friends: &'a [BarFriend], plan: &'a BarPlan, id: u32) -> impl Iterator<Item = &'a BarFriend> {
@@ -54,10 +91,7 @@ pub fn tab(template: &Node, own: &OwnTab, friends: &[BarFriend], plan: &BarPlan)
         bubble.visible = false;
     }
     if let Some(picture) = node.find_mut("canvas") {
-        (picture.name, picture.kind) = ("picture".into(), "static_bitmap".into());
-        (picture.rect, picture.visible) = (ICON, own.icon.is_some());
-        picture.vars.insert(FITS_WHOLE.into(), "true".into());
-        picture.set_image(own.icon.as_deref().unwrap_or_default());
+        (picture.name, picture.rect, picture.visible) = (icon_slot(own.id).into(), ICON, own.icon.is_some());
     }
     if let Some(header) = node.find_mut("header")
         && let Some(name) = header.children.iter_mut().find(|child| &*child.name == "name")

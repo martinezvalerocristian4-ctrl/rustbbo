@@ -62,7 +62,8 @@ impl<P: Program> Client<P> {
     pub(super) fn act(&mut self, action: usize, given: Argument) {
         let known = &self.actions[action];
         if known.places.iter().any(Place::is_view) {
-            if self.open.remove(&action).is_none() {
+            let given = if known.parameters.is_empty() { Argument::Nothing } else { given };
+            if self.open.remove(&action).is_none_or(|before| before != given) {
                 self.show(action, given);
             }
             return;

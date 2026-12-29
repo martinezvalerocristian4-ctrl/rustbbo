@@ -5,7 +5,7 @@ mod pictures;
 mod stand;
 mod views;
 
-pub use self::friend_bar::{BarPlan, Entry, FriendBarPlans, OwnTab, Planned, TabPaint};
+pub use self::friend_bar::{BarPlan, Entry, FriendBarPlans, OwnTab, Planned, TabIcon, TabPaint};
 pub use self::icons::{ToolbarAddition, ToolbarAdditions};
 pub use self::menu::{FriendMenu, MenuAdditions, MenuEntry, MenuOwner, WantedEntries, menu_label};
 pub use self::pictures::{FITS_WHOLE, PLUGINS_BUTTON_ICON, PLUGINS_ICON, adopt_pictures, picture};

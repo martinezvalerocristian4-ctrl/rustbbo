@@ -50,6 +50,7 @@ Where a view draws.
 | `furni_icon(name: impl ToString) -> Response` | The icon of a furni by its name in the furni list, which can be clicked. |
 | `furni_view(name: impl ToString, look: FurniLook) -> Response` | A furni by its name in the furni list, as it is in the room: `ui.furni_view("throne", FurniLook::default())`. |
 | `badge(code: impl ToString) -> Response` | A badge by its code, which can be clicked. |
+| `icon(label: impl ToString, value: &mut Option<Icon>, icons: &[T]) -> Response` | An icon the player chooses, or none: `ui.icon("Icon", &mut self.icon, &[image!("star.png"), image!("heart.png")])`. The first square is for none, and for any furni that they drag to it. |
 | `view(fill: impl FnOnce(&mut V) -> R) -> R` | Draws a view of the plugin written in HTML: `ui.view(\|panel: &mut Panel\| panel.name.input(&mut self.name));`. |
 
 ## Response

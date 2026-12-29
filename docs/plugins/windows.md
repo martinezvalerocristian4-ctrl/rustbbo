@@ -106,6 +106,7 @@ impl Goals {
 | `ui.pick("…", &mut Option<Effect>, &Effect::all())` | one of some things with a name, or none: effects, users, friends, texts… `.none("As usual")` says how none reads |
 | `ui.pick_text("…", &mut String, &list)` | one of some texts, always one |
 | `ui.color("…", &mut Color)` | a colour |
+| `ui.icon("…", &mut Option<Icon>, &[image!("icon.png")])` | an icon among yours, any furni that they drag there, or none |
 | `ui.progress("…", 0.5)` | a bar, from 0 to 1 |
 | `ui.image(image!("icon.png"))` | a picture of yours |
 | `ui.avatar(&look)` | an avatar. `.head()`, `.facing(Direction::South)` |
@@ -574,6 +575,31 @@ window, or refuse what is done in it.
 `size` says how wide and high one is, and `resize` changes it: `Page::FloorEditor.resize(1300, 850)`. It works in the windows
 that the player can stretch by their corner, and as far as they could.
 
+## An icon the player chooses
+
+`Icon` is an image of yours, a furni or a badge, and an `Option<Icon>` is saved as any other field. `ui.icon` draws the ones you
+offer. The first square is for none, and for any furni that the player drags to it from the inventory:
+
+```rust
+#[plugin]
+struct Favourite {
+    icon: Option<Icon>,
+}
+
+#[actions]
+impl Favourite {
+    #[window("Favourite", width = 260)]
+    #[command("favourite")]
+    fn panel(&mut self, ui: &mut Ui) {
+        ui.icon("Icon", &mut self.icon, &[Icon::from(image!("icon.png")), Icon::furni("throne")]);
+        ui.slot(1).icon(self.icon.clone());
+    }
+}
+```
+
+`ui.slot(…)` and a tab of [the friend bar](places.md#the-friend-bar) show it with `.icon(…)`. The icons of `#[toolbar(…)]` and
+`#[menu(…)]` are always images of the plugin.
+
 ## A window about one of many
 
 There is one window for each method, and not one for each user or each furni. Keep in a field what it is about, and change
@@ -605,6 +631,18 @@ impl Directory {
     }
 }
 ```
+
+When only a menu opens it, there is no need for the field: the window receives who it was opened on, after the `Ui`.
+
+```rust
+#[menu(Menu::Friend, "Their number")]
+#[window("Friend", width = 200)]
+fn about(&mut self, ui: &mut Ui, friend: Friend) {
+    ui.text(format!("{} is the number {}", friend.name, friend.id));
+}
+```
+
+Opened on another one, it shows them at once. It has them as they were when it was opened.
 
 For something about whoever is selected, [a panel](places.md#panels) follows them alone.
 

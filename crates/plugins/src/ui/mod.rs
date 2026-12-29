@@ -4,6 +4,7 @@ mod arrange;
 mod canvas;
 mod choice;
 mod controls;
+mod icon;
 mod named;
 mod number;
 mod response;
@@ -24,6 +25,7 @@ pub use self::canvas::{Canvas, CanvasLook, CanvasTouch, Drawn, Figure, Gesture, 
 #[doc(hidden)]
 pub use self::canvas::{Grip, figure_at};
 pub use self::choice::Choice;
+pub use self::icon::Icon;
 #[doc(hidden)]
 pub use self::choice::words;
 pub use self::named::Named;

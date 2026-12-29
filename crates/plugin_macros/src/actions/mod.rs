@@ -16,6 +16,8 @@ const QUESTIONS: [&str; 2] = ["confirm", "ask"];
 const VIEWS: [&str; 4] = ["window", "tab", "settings", "panel"];
 const OVERLAY: &str = "overlay";
 const PANEL: &str = "panel";
+const MENU: &str = "menu";
+const WINDOW: &str = "window";
 
 fn question(function: &mut ImplItemFn, name: &str) -> syn::Result<LitStr> {
     let found = take(&mut function.attrs, name);
@@ -66,6 +68,11 @@ fn argument_names(function: &ImplItemFn) -> syn::Result<Vec<Pat>> {
             other => Err(syn::Error::new_spanned(other, "name the argument")),
         })
         .collect()
+}
+
+fn gives_something(places: &[(&str, syn::Attribute)]) -> bool {
+    let is = |kind: &str| places.iter().any(|(place, _)| *place == kind);
+    is(PANEL) || (is(MENU) && places.iter().all(|(place, _)| matches!(*place, MENU | WINDOW)))
 }
 
 fn mentions(tokens: TokenStream, name: &Ident) -> bool {
@@ -172,8 +179,8 @@ impl Written {
             if count == 0 {
                 return Err(syn::Error::new_spanned(&function.sig, "a view is written as `fn name(&mut self, ui: &mut Ui)`"));
             }
-            if let Some(extra) = function.sig.inputs.iter().nth(2).filter(|_| found.iter().all(|(kind, _)| *kind != PANEL)) {
-                let help = "a window is only given the `Ui`: ask for the rest inside it, such as `Users.selected()`";
+            if let Some(extra) = function.sig.inputs.iter().nth(2).filter(|_| !gives_something(&found)) {
+                let help = "a window is only given the `Ui`, unless all that opens it is a `#[menu(…)]`: ask for the rest inside it, such as `Users.selected()`";
                 return Err(syn::Error::new_spanned(extra, help));
             }
             let taken = taken(function, 1);

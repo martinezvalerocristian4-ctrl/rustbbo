@@ -202,6 +202,10 @@ impl PluginWindow {
         Some(window)
     }
 
+    pub fn about(self, given: Argument) -> Self {
+        Self { given, ..self }
+    }
+
     pub fn card(
         ctx: &mut Ctx,
         plugin: &Cover,

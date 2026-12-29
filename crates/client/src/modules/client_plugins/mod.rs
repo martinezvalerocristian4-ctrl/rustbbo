@@ -167,7 +167,7 @@ impl Plugins {
         };
         windows.sort_by_cached_key(is_opened_by_another);
         match windows.iter().find(|(.., name)| wanted.is_empty() || *name == wanted) {
-            Some(&(index, action, _)) => self.toggle(ctx, index, action),
+            Some(&(index, action, _)) => self.toggle(ctx, index, action, Argument::Nothing),
             None if self.select_for_panel(ctx, &wanted) => {}
             None => {
                 let known: Vec<&str> = windows.iter().map(|(.., name)| name.as_str()).chain(self.panels().map(|(name, _)| name)).collect();

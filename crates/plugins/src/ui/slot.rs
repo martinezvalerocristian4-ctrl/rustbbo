@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::Icon;
 use super::widget::{Change, Image, Kind, SlotLook, SlotPicture, Widget};
 use crate::belongings::Carried;
 use crate::color::Color;
@@ -61,6 +62,11 @@ impl<'u> Slot<'u> {
     /// Shows a picture of the plugin, of up to 34 by 34.
     pub fn image(self, image: Image) -> Self {
         self.with(|look| look.picture = Some(SlotPicture::Image(image)))
+    }
+
+    /// Shows an icon, or nothing, such as the one the player chose with `ui.icon`.
+    pub fn icon(self, icon: impl Into<Option<Icon>>) -> Self {
+        self.with(|look| look.picture = icon.into().map(SlotPicture::from))
     }
 
     /// Shows a badge, by its code.

@@ -12,12 +12,19 @@ pub struct TabPaint {
     pub frame: Option<u32>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TabIcon {
+    Image(String),
+    Furni(String),
+    Badge(String),
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OwnTab {
     pub id: u32,
     pub name: String,
     pub tip: String,
-    pub icon: Option<String>,
+    pub icon: Option<TabIcon>,
     pub number: Option<u32>,
     pub held: Vec<i32>,
     pub holds_the_rest: bool,
@@ -134,8 +141,11 @@ impl BarPlan {
         entries
     }
 
-    pub fn icons(&self) -> impl Iterator<Item = &str> {
-        self.tabs.iter().filter_map(|(tab, _)| if let Planned::Own(tab) = tab { tab.icon.as_deref() } else { None })
+    pub fn images(&self) -> impl Iterator<Item = &str> {
+        self.tabs.iter().filter_map(|(tab, _)| match tab {
+            Planned::Own(OwnTab { icon: Some(TabIcon::Image(image)), .. }) => Some(image.as_str()),
+            _ => None,
+        })
     }
 }
 

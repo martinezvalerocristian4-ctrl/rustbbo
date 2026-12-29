@@ -19,6 +19,7 @@ use self::activity::{Activities, News, is_on_game};
 use self::strip::{BarFriend, FriendBar, MessengerIcon, Tab, Templates};
 use crate::additions::{AdditionUse, FriendMenu, MenuOwner, WantedEntries};
 use crate::host::{Alert, AlertKind, Client, Ctx, Event, Frame, FriendListAction, MessengerAction};
+use crate::imaging::furni_image::FurniImages;
 use crate::imaging::portrait::{FaceIcon, Faces, ICON_SIZE};
 use crate::imaging::still::{Outcome, Settled};
 use crate::modules::game_settings::UiFlag;
@@ -51,6 +52,7 @@ pub struct FriendBarModule {
     dirty: bool,
     composer: Composer,
     faces: Vec<Face>,
+    furni: FurniImages,
     faces_ready: Option<Settled>,
     requests: Option<usize>,
     messenger: MessengerIcon,
@@ -327,15 +329,25 @@ impl FriendBarModule {
     fn refresh_faces(&mut self, ctx: &mut Ctx) -> bool {
         let state = &mut *ctx.state;
         let Some(boot) = state.boot.as_ref() else { return false };
+        let plan = state.additions.friend_bar.shown().map(|(_, plan)| plan);
         let mut faces = Faces { avatar: &boot.content.avatar, gamedata: &boot.gamedata, assets: &mut state.assets };
         let offset = ((CANVAS - ICON_SIZE) / 2) as f32;
         let tabs = self.bar.as_ref().map_or(&[][..], |b| b.tabs.as_slice());
         self.faces.resize_with(tabs.len(), Default::default);
         let mut ready = true;
         for (face, tab) in self.faces.iter_mut().zip(tabs) {
-            let Tab::Friend(id) = *tab else {
-                *face = Face::default();
-                continue;
+            let id = match *tab {
+                Tab::Friend(id) => id,
+                Tab::Own(id) => {
+                    (face.friend, face.slot) = (None, added::icon_slot(id));
+                    let icon = plan.and_then(|plan| plan.own(id)?.0.icon.as_ref());
+                    ready &= icon.is_none_or(|icon| added::draw_icon(icon, &mut self.furni, boot, faces.assets, &mut face.quads));
+                    continue;
+                }
+                Tab::Find(_) => {
+                    *face = Face::default();
+                    continue;
+                }
             };
             let Some(friend) = self.friends.iter().find(|f| f.id == id) else { continue };
             if face.friend.replace(id) != Some(id) {

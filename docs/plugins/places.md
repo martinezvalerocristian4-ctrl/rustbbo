@@ -190,10 +190,7 @@ struct Tidy {
 impl Events for Tidy {
     fn settings_changed(&mut self) {
         FriendBar.arrange(|bar| {
-            bar.tab(1, "Friends").color(Color::BLUE).frame(Color::BLUE).holding_the_rest();
-            if self.is_open {
-                bar.rest().frame(Color::BLUE);
-            }
+            bar.tab(1, "Friends").color(Color::BLUE).holding_the_rest().open(self.is_open);
         });
     }
 
@@ -213,8 +210,11 @@ All of them take a `.color(…)` and a `.frame(…)`. The tabs that are together
 
 A tab of yours also has `.icon(image!("star.png"))`, `.number(3)` at its end and `.tip("…")` for the pointer over it. A click on
 it arrives at `friend_bar_clicked`, and `click.tab` is its number. It can hold friends, with `.holding(&ids)` or
-`.holding_the_rest()`: they leave the bar unless you place them too, the tab says how many are online, and it shows their news,
-such as a game or an achievement.
+`.holding_the_rest()`: they leave the bar, the tab says how many are online, and it shows their news, such as a game or an
+achievement. With `.open(true)` they are beside it, inside its frame.
+
+Its icon can be a furni or a badge too, with `Icon::furni("throne")` or `Icon::badge("ACH_Login1")`, or
+[the one the player chooses](windows.md#an-icon-the-player-chooses).
 
 This is enough for favourites that go first, folders, groups by colour or a button of your plugin:
 

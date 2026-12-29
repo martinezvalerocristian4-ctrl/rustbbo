@@ -23,6 +23,7 @@ struct Reopened {
 struct Drawn {
     action: usize,
     at: Rect,
+    given: Argument,
     widgets: Vec<Widget>,
     wishes: Vec<Wish>,
 }
@@ -50,8 +51,9 @@ impl Plugins {
         self.leave(ctx, path);
         self.shelf.arrive(path.into(), Ok(summary));
         self.join(ctx, before, plugin);
-        for Drawn { action, at, widgets, wishes } in windows {
-            self.interface.windows.extend(PluginWindow::open(ctx, &self.running[before], action, widgets, Some(at)));
+        for Drawn { action, at, given, widgets, wishes } in windows {
+            let window = PluginWindow::open(ctx, &self.running[before], action, widgets, Some(at));
+            self.interface.windows.extend(window.map(|window| window.about(given)));
             self.grant(ctx, before, wishes);
         }
     }
@@ -68,11 +70,11 @@ impl Plugins {
         let mut windows = Vec::new();
         for Reopened { name, at, given } in self.reopened(before) {
             let Some(action) = plugin.window_named(&name) else { continue };
-            let (widgets, wishes) = plugin.view(ctx, action, given, None);
+            let (widgets, wishes) = plugin.view(ctx, action, given.clone(), None);
             if let Some(fault) = plugin.fault() {
                 return Err(fault.to_string());
             }
-            windows.extend(widgets.map(|widgets| Drawn { action, at, widgets, wishes }));
+            windows.extend(widgets.map(|widgets| Drawn { action, at, given, widgets, wishes }));
         }
         Ok(Tried { plugin, summary, windows, lie })
     }

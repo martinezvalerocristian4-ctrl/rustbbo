@@ -868,7 +868,7 @@ The reference has no plugins, so everything about them is ours (`docs/plugins.md
 ### A plugin arranges the friend bar
 
 - **Here**: a plugin can choose the order of the friends in the bar, the colour of their tabs and a frame round those that are
-  together, and add tabs of its own, with a name, a picture, a number and a tip. A tab of its own can hold friends: they leave the
+  together, and add tabs of its own, with a name, an icon (an image, a furni or a badge), a number and a tip. A tab of its own can hold friends: they leave the
   bar, it says how many are online and shows their news. Only the player sees it, and the bar goes back to normal when the plugin
   stops.
 - **Reference**: every friend who is online has a tab, one after another.

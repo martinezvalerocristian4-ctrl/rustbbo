@@ -17,7 +17,7 @@ impl Plugins {
 
     pub(super) fn act_by(&mut self, ctx: &mut Ctx, index: usize, action: usize, given: Argument, cause: Cause) {
         if self.running[index].is_view(action) {
-            return self.toggle(ctx, index, action);
+            return self.toggle(ctx, index, action, given);
         }
         self.run(ctx, index, action, (given, Replies::default()), cause);
     }
