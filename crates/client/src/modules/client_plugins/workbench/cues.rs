@@ -124,8 +124,7 @@ pub fn source(kind: EventKind) -> Source {
         EventKind::TextShown => Hotel(Cue::Say),
         EventKind::MessageShown => Hotel(Cue::Message),
         EventKind::WordsClicked => Player("click on the words the plugin chose in a text"),
-        EventKind::FriendFolderClicked => Player("click a folder that the plugin put in the friend bar"),
-        EventKind::FriendFolderChosen => Player("choose a folder in the card of a friend of the bar"),
+        EventKind::FriendBarClicked => Player("click a tab that the plugin added to the friend bar"),
         EventKind::SongStarted => Player("turn a jukebox on"),
     }
 }

@@ -124,7 +124,7 @@ fn longest_answer<E>(input: &Input<E>) -> usize {
 fn words_of(place: &Place) -> usize {
     match place {
         Place::Command(words) | Place::Toolbar { tip: words, .. } | Place::Window { title: words, .. } => words.len(),
-        Place::Menu { label, .. } | Place::Tab { label, .. } | Place::Panel { label, .. } => label.len(),
+        Place::Menu { label, .. } | Place::MenuIcon { label, .. } | Place::Tab { label, .. } | Place::Panel { label, .. } => label.len(),
         Place::Key(_) | Place::Every(_) | Place::Settings | Place::Overlay => 0,
     }
 }

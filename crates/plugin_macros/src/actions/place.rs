@@ -9,6 +9,7 @@ use crate::names::pascal;
 
 const COUNT: &str = "count";
 const ACTIVE: &str = "active";
+const ICON: &str = "icon";
 
 fn wrong(attribute: &Attribute, example: &str) -> syn::Error {
     syn::Error::new_spanned(attribute, format!("write it as `{example}`"))
@@ -22,6 +23,11 @@ pub struct Spot {
 }
 
 impl Spot {
+    fn shown(place: TokenStream, options: Options) -> Self {
+        let (count, active) = (options.named(COUNT).cloned(), options.named(ACTIVE).cloned());
+        Self { place: quote!(::plugins::actions::Place::#place), condition: options.condition, count, active }
+    }
+
     pub fn is_asked(&self) -> bool {
         self.condition.is_some() || self.count.is_some() || self.active.is_some()
     }
@@ -47,6 +53,7 @@ pub fn place(kind: &str, attribute: &Attribute) -> syn::Result<Spot> {
     let allowed: &[&str] = match kind {
         "window" => &["width", "height", "resizable"],
         "toolbar" => &[COUNT, ACTIVE],
+        "menu" => &[ICON],
         _ => &[],
     };
     let options = Options::of(attribute, allowed)?;
@@ -80,6 +87,10 @@ pub fn place(kind: &str, attribute: &Attribute) -> syn::Result<Spot> {
         }
         ("menu" | "tab" | "panel", [at, label]) => {
             let label = text(label)?;
+            if let Some(icon) = options.named(ICON) {
+                let icon = image::expand(&text(icon)?)?;
+                return Ok(Spot::shown(quote!(MenuIcon { at: #at, icon: #icon, label: #borrowed(#label) }), options));
+            }
             let place = if kind == "panel" && is_page(at) { format_ident!("Tab") } else { pascal(&format_ident!("{kind}")) };
             quote!(#place { at: #at, label: #borrowed(#label) })
         }
@@ -104,6 +115,5 @@ pub fn place(kind: &str, attribute: &Attribute) -> syn::Result<Spot> {
     if options.condition.is_some() && matches!(kind, "settings" | "every" | "window") {
         return Err(syn::Error::new_spanned(&options.condition, "this place has no condition: use an `if` inside the method"));
     }
-    let (count, active) = (options.named(COUNT).cloned(), options.named(ACTIVE).cloned());
-    Ok(Spot { place: quote!(::plugins::actions::Place::#place), condition: options.condition, count, active })
+    Ok(Spot::shown(place, options))
 }

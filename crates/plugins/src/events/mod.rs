@@ -37,7 +37,7 @@ pub use self::camera::{Mirror, PhotoTaken, RoomShowStart, SnowWarChange, WiredCl
 pub use self::chat::INKS;
 pub use self::chat::{Blocked, Completion, Line, Speech, Typing, Written};
 pub use self::collectibles::Collections;
-pub use self::friends::{FriendFolderChosen, FriendFolderClicked, Invitation, PrivateMessage};
+pub use self::friends::{FriendBarClick, Invitation, PrivateMessage};
 pub use self::furni::{FurniAdded, FurniChanged, FurniMoved, FurniRemoved, MoveFurni, PickUpFurni, PlaceFurni, UseFurni};
 pub use self::groups::{ForumOpened, Group, GroupMember, GroupMembers, MyGroups};
 pub use self::market::{MarketFound, MarketPrices, MarketSales, ShopOffers, ShopPages};
@@ -560,12 +560,7 @@ pub trait Events: OnlyOneEventsForEachStruct {
     #[needs(Web)]
     fn web_reply(&mut self, reply: &WebReply) {}
 
-    /// You clicked a folder of the friend bar, made with `FriendBar.set_folders(…)`. Nothing changes by itself: open it or close it
-    /// with the same call.
-    fn friend_folder_clicked(&mut self, click: &FriendFolderClicked) {}
-
-    /// You chose a folder for a friend, with the button added by `FriendBar.set_folder_button(…)`. Nothing changes by itself: move the
-    /// friend with `FriendBar.set_folders(…)`. When it is the folder where the friend already is, you can take them out.
-    #[needs(Friends)]
-    fn friend_folder_chosen(&mut self, chosen: &FriendFolderChosen) {}
+    /// You clicked a tab that the plugin added with `FriendBar.arrange(…)`. Nothing changes by itself: arrange the bar again, open a
+    /// window or do what the tab is for.
+    fn friend_bar_clicked(&mut self, click: &FriendBarClick) {}
 }

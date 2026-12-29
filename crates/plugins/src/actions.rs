@@ -65,7 +65,8 @@ pub enum Place {
     Key(Shortcut),
     /// `#[command("clone")]`: writing `:clone` in the chat runs the method. The words behind it are what the method receives.
     Command(Cow<'static, str>),
-    /// `#[menu(Menu::User, "Copy the look")]`: an entry of the menu of a user, a bot, a pet or a furni, which the method receives.
+    /// `#[menu(Menu::User, "Copy the look")]`: an entry of the menu of a user, a bot, a pet, a furni or a friend, which the method
+    /// receives. `icon = "look.png"` gives it an image of `images/`, and in the friend bar it is then one more button of the card.
     Menu { at: Menu, label: Cow<'static, str> },
     /// `#[toolbar("icon.png", "Butler")]`: an icon of `images/` in the bottom bar, with a text when the pointer is over it.
     /// `count = self.unread` writes a number on the icon, and `active = self.is_on` lights it while something is on.
@@ -85,12 +86,32 @@ pub enum Place {
     Panel { at: Panel, label: Cow<'static, str> },
     /// `#[overlay]`: the method draws over the room.
     Overlay,
+    #[doc(hidden)]
+    MenuIcon { at: Menu, icon: Image, label: Cow<'static, str> },
+}
+
+/// What a method adds to a menu.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MenuEntry<'p> {
+    pub at: Menu,
+    pub label: &'p str,
+    pub icon: Option<&'p Image>,
 }
 
 impl Place {
     /// Whether it shows what the method draws, instead of running it.
     pub fn is_view(&self) -> bool {
         matches!(self, Self::Window { .. } | Self::Tab { .. } | Self::Settings | Self::Panel { .. })
+    }
+
+    #[doc(hidden)]
+    pub fn in_menu(&self) -> Option<MenuEntry<'_>> {
+        match self {
+            Self::Menu { at, label } => Some(MenuEntry { at: *at, label, icon: None }),
+            Self::MenuIcon { at, icon, label } => Some(MenuEntry { at: *at, label, icon: Some(icon) }),
+            _ => None,
+        }
     }
 }
 

@@ -93,7 +93,7 @@ impl Plugins {
                     self.running[index].chat.apply(change);
                     self.settle(ctx);
                 }
-                Wish::FriendBar(change) => self.change_friend_bar(ctx, index, change),
+                Wish::FriendBar(tabs) => self.arrange_friend_bar(ctx, index, tabs),
                 Wish::Variable(change) => self.change_variable(ctx, index, change),
                 Wish::Untold(kind) => self.untold.push(kind),
                 Wish::Wait { kind, about } => {

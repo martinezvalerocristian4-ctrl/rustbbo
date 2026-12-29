@@ -1,66 +1,52 @@
-use plugins::api::FriendFolder;
-use plugins::events::{Event as Heard, FriendFolderChosen, FriendFolderClicked};
-use plugins::ui::Image;
+use plugins::api::{BarTab, OwnTab, TabPaint};
+use plugins::events::FriendBarClick;
 
 use super::Plugins;
 use super::cover::Cover;
-use super::people;
-use crate::additions::{self, FolderButton, FolderChange};
+use crate::additions::{self, BarPlan, Planned};
 use crate::host::Ctx;
 
-pub enum FriendBarChange {
-    Folders(Vec<FriendFolder>),
-    Button { icon: Option<Image>, tip: String },
+fn painted(paint: TabPaint) -> additions::TabPaint {
+    additions::TabPaint { color: paint.color.map(|color| color.number()), frame: paint.frame.map(|color| color.number()) }
 }
 
-fn picture(cover: &Cover, image: &Image) -> Option<String> {
-    cover.images().key(image.file()).map(str::to_owned)
+fn own(cover: &Cover, tab: OwnTab) -> additions::OwnTab {
+    let OwnTab { id, name, tip, icon, number, held, holds_the_rest } = tab;
+    let icon = icon.and_then(|icon| cover.images().key(icon.file()).map(str::to_owned));
+    let (name, tip) = (cover.phrases().say(&name), cover.phrases().say(&tip));
+    additions::OwnTab { id, name, tip, icon, number, held, holds_the_rest }
 }
 
-fn folder(cover: &Cover, folder: FriendFolder) -> additions::FriendFolder {
-    let FriendFolder { id, name, color, icon, friends, is_open, has_the_rest } = folder;
-    let icon = icon.and_then(|icon| picture(cover, &icon));
-    additions::FriendFolder { id, name, color: color.number(), icon, friends, is_open, has_the_rest }
+fn planned(cover: &Cover, tab: BarTab) -> (Planned, additions::TabPaint) {
+    match tab {
+        BarTab::Friend { id, paint } => (Planned::Friend(id), painted(paint)),
+        BarTab::Rest { paint } => (Planned::Rest, painted(paint)),
+        BarTab::Own { tab, paint } => (Planned::Own(own(cover, tab)), painted(paint)),
+    }
 }
 
 impl Plugins {
-    pub(super) fn change_friend_bar(&mut self, ctx: &mut Ctx, index: usize, change: FriendBarChange) {
-        if !self.running[index].is_well() {
-            return;
+    pub(super) fn arrange_friend_bar(&mut self, ctx: &mut Ctx, index: usize, tabs: Vec<BarTab>) {
+        let plugin = &self.running[index];
+        if plugin.is_well() {
+            let plan = BarPlan::new(tabs.into_iter().map(|tab| planned(plugin.cover(), tab)).collect());
+            ctx.state.additions.friend_bar.set(&plugin.about().id, plan);
         }
-        let cover = self.running[index].cover();
-        let change = match change {
-            FriendBarChange::Folders(folders) => FolderChange::Folders(folders.into_iter().map(|given| folder(cover, given)).collect()),
-            FriendBarChange::Button { icon, tip } => {
-                let icon = icon.and_then(|icon| picture(cover, &icon));
-                FolderChange::Button(icon.map(|icon| FolderButton { icon, tip: cover.phrases().say(&tip) }))
-            }
-        };
-        ctx.state.additions.friend_folders.change(&self.running[index].about().id, change);
     }
 
-    pub(super) fn keep_folder_icons(&self, ctx: &mut Ctx) {
+    pub(super) fn keep_friend_bar_icons(&self, ctx: &mut Ctx) {
         let state = &mut *ctx.state;
-        let Some((owner, set)) = state.additions.friend_folders.shown() else { return };
+        let Some((owner, plan)) = state.additions.friend_bar.shown() else { return };
         let Some(cover) = self.index_of(owner).map(|index| self.running[index].cover()) else { return };
-        for icon in set.icons() {
+        for icon in plan.icons() {
             if let Some((_, file)) = icon.rsplit_once('/') {
                 cover.images().texture(&mut state.assets, cover.package(), file);
             }
         }
     }
 
-    pub(super) fn click_folder(&mut self, ctx: &mut Ctx, folder: u32) {
-        self.tell_owner_of_folders(ctx, FriendFolderClicked { folder }.into());
-    }
-
-    pub(super) fn choose_folder(&mut self, ctx: &mut Ctx, folder: u32, friend: i32) {
-        let Some(friend) = ctx.state.friends.get(&friend).map(people::friend) else { return };
-        self.tell_owner_of_folders(ctx, FriendFolderChosen { folder, friend }.into());
-    }
-
-    fn tell_owner_of_folders(&mut self, ctx: &mut Ctx, event: Heard) {
-        let Some(owner) = ctx.state.additions.friend_folders.shown().map(|(owner, _)| owner.to_owned()) else { return };
-        self.tell_those(ctx, event, |plugin| plugin.about().id == owner);
+    pub(super) fn click_friend_bar(&mut self, ctx: &mut Ctx, tab: u32) {
+        let Some(owner) = ctx.state.additions.friend_bar.shown().map(|(owner, _)| owner.to_owned()) else { return };
+        self.tell_those(ctx, FriendBarClick { tab }.into(), |plugin| plugin.about().id == owner);
     }
 }

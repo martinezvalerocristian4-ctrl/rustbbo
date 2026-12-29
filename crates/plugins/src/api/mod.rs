@@ -53,7 +53,7 @@ pub use self::clock::{Again, Clock, ClockHost, Date, Day, Timer, Weekday};
 pub use self::collectibles::{Collectibles, CollectiblesHost};
 pub use self::console::{Console, ConsoleHost};
 pub use self::floor_editor::{FloorEditor, FloorEditorHost, FloorPlan};
-pub use self::friend_bar::{FriendBar, FriendBarHost, FriendFolder};
+pub use self::friend_bar::{AddedTab, BarPlan, BarTab, FriendBar, FriendBarHost, OwnTab, PlacedTab, TabPaint};
 pub use self::friends::{Friend, FriendRequest, Friends, FriendsHost};
 pub use self::furniture::{Furniture, FurnitureHost};
 pub use self::groups::{GroupDoor, GroupEntry, GroupRole, Groups, GroupsHost};
@@ -86,13 +86,13 @@ pub use self::web::{Body, Method, Request, Web, WebHost};
 pub use self::windows::{Windows, WindowsHost};
 pub use self::wired::{FurniValue, Holder, Wired, WiredHost, WiredOwner, WiredValue, WiredVariable};
 pub(crate) use self::{
-    avatar::AvatarCall, camera::CameraCall, chat::ChatCall, client::ClientCall, clipboard::ClipboardCall, clock::ClockCall, collectibles::CollectiblesCall,
-    console::ConsoleCall, floor_editor::FloorEditorCall, friend_bar::FriendBarCall, friends::FriendsCall, furniture::FurnitureCall, groups::GroupsCall, hotel::HotelCall, inventory::InventoryCall,
-    keyboard::KeyboardCall, looks::LooksCall, market::MarketCall, me::MeCall, mood_light::MoodLightCall, my_room::MyRoomCall,
-    navigator::NavigatorCall, notifications::NotificationsCall, packets::PacketsCall, pets::PetsCall, pointer::PointerCall,
-    progress::ProgressCall, purse::PurseCall, random::RandomCall, room::RoomCall, scenery::SceneryCall, shop::ShopCall,
-    snow_war::SnowWarCall, sounds::SoundsCall, storage::StorageCall, theme::ThemeCall, trade::TradeCall, users::UsersCall, web::WebCall,
-    windows::WindowsCall, wired::WiredCall,
+    avatar::AvatarCall, camera::CameraCall, chat::ChatCall, client::ClientCall, clipboard::ClipboardCall, clock::ClockCall,
+    collectibles::CollectiblesCall, console::ConsoleCall, floor_editor::FloorEditorCall, friend_bar::FriendBarCall, friends::FriendsCall,
+    furniture::FurnitureCall, groups::GroupsCall, hotel::HotelCall, inventory::InventoryCall, keyboard::KeyboardCall, looks::LooksCall,
+    market::MarketCall, me::MeCall, mood_light::MoodLightCall, my_room::MyRoomCall, navigator::NavigatorCall,
+    notifications::NotificationsCall, packets::PacketsCall, pets::PetsCall, pointer::PointerCall, progress::ProgressCall, purse::PurseCall,
+    random::RandomCall, room::RoomCall, scenery::SceneryCall, shop::ShopCall, snow_war::SnowWarCall, sounds::SoundsCall,
+    storage::StorageCall, theme::ThemeCall, trade::TradeCall, users::UsersCall, web::WebCall, windows::WindowsCall, wired::WiredCall,
 };
 use crate::permission::Permission;
 

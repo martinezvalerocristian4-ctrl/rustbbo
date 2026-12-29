@@ -1,5 +1,5 @@
 mod activity;
-mod folder;
+mod added;
 mod strip;
 mod views;
 
@@ -17,14 +17,13 @@ use ui::layout::Node;
 
 use self::activity::{Activities, News, is_on_game};
 use self::strip::{BarFriend, FriendBar, MessengerIcon, Tab, Templates};
-use crate::additions::{AdditionUse, FriendMenu};
+use crate::additions::{AdditionUse, FriendMenu, MenuOwner, WantedEntries};
 use crate::host::{Alert, AlertKind, Client, Ctx, Event, Frame, FriendListAction, MessengerAction};
 use crate::imaging::portrait::{FaceIcon, Faces, ICON_SIZE};
 use crate::imaging::still::{Outcome, Settled};
 use crate::modules::game_settings::UiFlag;
 use crate::widgets::counter;
 use crate::widgets::spotlight::Source;
-use crate::windows::path::has;
 use crate::windows::{WindowPainter, autosize};
 
 const ALL_FRIENDS: &str = "icon_all_friends";
@@ -61,7 +60,7 @@ pub struct FriendBarModule {
     has_opened: bool,
     last_event: i32,
     is_collapsed: bool,
-    folders: u32,
+    plan: u32,
 }
 
 impl ModuleDef<Client> for FriendBarModule {
@@ -195,7 +194,7 @@ impl FriendBarModule {
     fn follow_selection(&mut self, ctx: &mut Ctx) {
         let selected = self.bar.as_ref().and_then(|bar| bar.selected).and_then(|tab| match tab {
             Tab::Friend(id) => Some(id),
-            Tab::Find(_) | Tab::Folder(_) => None,
+            Tab::Find(_) | Tab::Own(_) => None,
         });
         if selected == self.viewed {
             return;
@@ -212,9 +211,9 @@ impl FriendBarModule {
         }
     }
 
-    fn ask_menu(ctx: &mut Ctx, bar: &FriendBar, tab: Tab) {
+    fn ask_menu(ctx: &mut Ctx, bar: &FriendBar, tab: Tab, entries: WantedEntries) {
         if let (Tab::Friend(friend), Some(beside)) = (tab, bar.window.rect_of(&tab.node_name())) {
-            ctx.emit(Event::Addition(AdditionUse::FriendMenuAsked(FriendMenu { friend, beside })));
+            ctx.emit(Event::Addition(AdditionUse::FriendMenuAsked(FriendMenu { friend, beside, entries })));
         }
     }
 
@@ -222,7 +221,7 @@ impl FriendBarModule {
         if let Some(bar) = &self.bar
             && let Some(tab) = bar.tab_at(&ctx.state.ui, x, y)
         {
-            Self::ask_menu(ctx, bar, tab);
+            Self::ask_menu(ctx, bar, tab, WantedEntries::All);
         }
     }
 
@@ -236,27 +235,18 @@ impl FriendBarModule {
             self.dirty = true;
             return self.open_games(ctx, id);
         }
-        let are_folders_current = ctx.state.additions.friend_folders.revision() == self.folders;
-        match owner.filter(|_| ctx.state.ui.topmost(bar.window.id(), x, y)) {
-            Some(Tab::Folder(_)) if !are_folders_current => return,
-            Some(Tab::Folder(id)) => {
-                bar.selected = None;
-                self.dirty = true;
-                return ctx.emit(Event::Addition(AdditionUse::FolderClicked(id)));
+        if let Some(Tab::Own(id)) = tab {
+            bar.selected = None;
+            self.dirty = true;
+            if ctx.state.additions.friend_bar.revision() == self.plan {
+                ctx.emit(Event::Addition(AdditionUse::FriendBarClicked(id)));
             }
-            Some(Tab::Friend(friend)) => {
-                if let Some(folder) = folder::picked(&path).filter(|_| are_folders_current) {
-                    bar.selected = None;
-                    self.dirty = true;
-                    return ctx.emit(Event::Addition(AdditionUse::FolderChosen { folder, friend }));
-                }
-                if has(&path, folder::BUTTON) {
-                    bar.choosing = if bar.choosing == Some(friend) { None } else { Some(friend) };
-                    self.dirty = true;
-                    return;
-                }
-            }
-            _ => {}
+            return;
+        }
+        if let Some(button) = path.last().and_then(|name| added::button_at(name)) {
+            bar.selected = None;
+            self.dirty = true;
+            return ctx.emit(Event::Addition(AdditionUse::FriendCardEntry(button)));
         }
         match path.last().map(String::as_str) {
             Some("collapse_left") => return self.collapse(ctx, false),
@@ -435,6 +425,7 @@ impl Module<Client> for FriendBarModule {
             }
             Event::Click { x, y } => self.click(ctx, x as i32, y as i32),
             Event::RightClick { x, y } => self.right_click(ctx, x as i32, y as i32),
+            Event::Addition(AdditionUse::MenuChanged(MenuOwner::FriendCard(_))) => self.dirty = true,
             Event::Press { x, y } => self.press(&ctx.state.ui, x as i32, y as i32),
             _ => {}
         }
@@ -458,10 +449,10 @@ impl Module<Client> for FriendBarModule {
         });
         let (screen_w, screen_h) = ctx.state.screen.size();
         let width = screen_w - ctx.state.hud.toolbar_right;
-        let folders = &ctx.state.additions.friend_folders;
-        if self.dirty || width != self.width || folders.revision() != self.folders {
-            self.folders = folders.revision();
-            bar.set_folders(folders.shown().map(|(_, set)| set));
+        let plans = &ctx.state.additions.friend_bar;
+        if self.dirty || width != self.width || plans.revision() != self.plan {
+            self.plan = plans.revision();
+            bar.follow(plans.shown().map(|(_, plan)| plan), &ctx.state.additions.friend_card);
             bar.rebuild(&self.friends, width, &boot.gamedata, self.message.as_ref().unwrap_or(&Node::default()));
             autosize(&mut bar.window, ui, &mut ctx.state.text);
             self.width = width;
@@ -487,7 +478,10 @@ impl Module<Client> for FriendBarModule {
         if std::mem::take(&mut self.has_opened)
             && let Some(tab) = bar.selected
         {
-            Self::ask_menu(ctx, bar, tab);
+            if let Tab::Friend(friend) = tab {
+                ctx.emit(Event::Addition(AdditionUse::FriendCardAsked(friend)));
+            }
+            Self::ask_menu(ctx, bar, tab, WantedEntries::WithoutIcon);
         }
         if !self.faces_ready.is_some_and(|settled| settled.holds(&ctx.state.assets)) {
             let outcome = Outcome::when_loaded(self.refresh_faces(ctx));

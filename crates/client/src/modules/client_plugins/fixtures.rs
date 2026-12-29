@@ -9,7 +9,7 @@ use super::interface::{Seat, View};
 use super::people::{self, user_of};
 use super::running::Running;
 use super::window::Embedded;
-use crate::additions::{AddedTab, AdditionUse, MenuOwner, ToolbarAddition, menu_label};
+use crate::additions::{AddedTab, AdditionUse, FriendMenu, MenuEntry, MenuOwner, ToolbarAddition, WantedEntries};
 use crate::engine::pick::Target;
 use crate::host::{Ctx, Event, State};
 
@@ -55,6 +55,11 @@ fn menu_of(state: &State, target: Target) -> Option<(Menu, MenuOwner, Argument)>
     }
 }
 
+fn cut(state: &mut State, entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
+    let Some(boot) = state.boot.clone() else { return entries };
+    entries.into_iter().map(|entry| entry.cut(&boot.content.ui, &mut state.text)).collect()
+}
+
 impl Plugins {
     pub(super) fn spots(&self, is_wanted: impl Fn(&Place) -> bool) -> Vec<Spot> {
         let mut spots = Vec::new();
@@ -97,7 +102,8 @@ impl Plugins {
     }
 
     pub(super) fn keep_icons(&self, ctx: &mut Ctx) {
-        self.keep_folder_icons(ctx);
+        self.keep_friend_bar_icons(ctx);
+        self.keep_menu_icons(ctx);
         for index in 0..ctx.state.additions.toolbar.icons().len() {
             let (plugin, action) = numbered(ctx.state.additions.toolbar.icons()[index].id);
             let Some(plugin) = self.running.get(plugin) else { continue };
@@ -105,6 +111,15 @@ impl Plugins {
                 if let Place::Toolbar { icon, .. } = place {
                     plugin.cover().images().texture(&mut ctx.state.assets, plugin.cover().package(), icon.file());
                 }
+            }
+        }
+    }
+
+    fn keep_menu_icons(&self, ctx: &mut Ctx) {
+        for (plugin, action) in [&self.menu, &self.friend_menu, &self.friend_card].into_iter().flat_map(|menu| &menu.entries) {
+            let Some(plugin) = self.index_of(plugin).map(|index| &self.running[index]) else { continue };
+            for icon in plugin.action(*action).iter().flat_map(|action| action.places.iter()).filter_map(|place| place.in_menu()?.icon) {
+                plugin.cover().images().texture(&mut ctx.state.assets, plugin.cover().package(), icon.file());
             }
         }
     }
@@ -166,42 +181,59 @@ impl Plugins {
         self.menu = OpenMenu::default();
         ctx.state.additions.menu.clear();
         let Some((menu, owner, given)) = target.and_then(|target| menu_of(ctx.state, target)) else { return };
-        if let Some((open, labels)) = self.offered(ctx, menu, given) {
+        if let Some((open, entries)) = self.offered(ctx, menu, given, WantedEntries::All) {
             self.menu = open;
-            ctx.state.additions.menu.set(owner, labels);
+            let entries = cut(ctx.state, entries);
+            ctx.state.additions.menu.set(owner, entries);
             ctx.emit(Event::Addition(AdditionUse::MenuChanged(owner)));
         }
     }
 
-    fn offer_friend_menu(&mut self, ctx: &mut Ctx, id: i32) {
+    fn offer_friend_menu(&mut self, ctx: &mut Ctx, asked: FriendMenu) {
         self.friend_menu = OpenMenu::default();
         ctx.state.additions.friend_menu.clear();
-        let Some(given) = ctx.state.friends.get(&id).map(|friend| Argument::Friend(people::friend(friend))) else { return };
-        if let Some((open, labels)) = self.offered(ctx, Menu::Friend, given) {
-            let owner = MenuOwner::Friend(id);
+        if let Some((open, entries)) = self.offered_on_friend(ctx, asked.friend, asked.entries) {
+            let owner = MenuOwner::Friend(asked.friend);
             self.friend_menu = open;
-            ctx.state.additions.friend_menu.set(owner, labels);
+            let entries = cut(ctx.state, entries);
+            ctx.state.additions.friend_menu.set(owner, entries);
             ctx.emit(Event::Addition(AdditionUse::MenuChanged(owner)));
         }
     }
 
-    fn offered(&mut self, ctx: &mut Ctx, menu: Menu, given: Argument) -> Option<(OpenMenu, Vec<String>)> {
-        let (mut entries, mut labels) = (Vec::new(), Vec::new());
-        for spot in self.spots(|place| matches!(place, Place::Menu { at, .. } if *at == menu)) {
-            let Some(Place::Menu { label, .. }) = self.place_at(&spot) else { continue };
+    fn offer_friend_card(&mut self, ctx: &mut Ctx, id: i32) {
+        self.friend_card = OpenMenu::default();
+        ctx.state.additions.friend_card.clear();
+        if let Some((open, entries)) = self.offered_on_friend(ctx, id, WantedEntries::WithIcon) {
+            let owner = MenuOwner::FriendCard(id);
+            self.friend_card = open;
+            ctx.state.additions.friend_card.set(owner, entries);
+            ctx.emit(Event::Addition(AdditionUse::MenuChanged(owner)));
+        }
+    }
+
+    fn offered_on_friend(&mut self, ctx: &mut Ctx, id: i32, wanted: WantedEntries) -> Option<(OpenMenu, Vec<MenuEntry>)> {
+        let given = ctx.state.friends.get(&id).map(|friend| Argument::Friend(people::friend(friend)))?;
+        self.offered(ctx, Menu::Friend, given, wanted)
+    }
+
+    fn offered(&mut self, ctx: &mut Ctx, menu: Menu, given: Argument, wanted: WantedEntries) -> Option<(OpenMenu, Vec<MenuEntry>)> {
+        let (mut places, mut entries) = (Vec::new(), Vec::new());
+        let is_wanted = |place: &Place| place.in_menu().is_some_and(|entry| entry.at == menu && wanted.has(entry.icon.is_some()));
+        for spot in self.spots(is_wanted) {
+            let Some(place) = self.place_at(&spot) else { continue };
+            let Some(entry) = place.in_menu() else { continue };
             let plugin = &mut self.running[spot.plugin];
             if plugin.offer(ctx, spot.action, spot.place, given.clone()).is_shown {
-                labels.push(plugin.cover().phrases().say(&label));
-                entries.push((plugin.about().id.clone(), spot.action));
+                let icon = entry.icon.and_then(|icon| plugin.cover().images().key(icon.file())).map(str::to_owned);
+                entries.push(MenuEntry { label: plugin.cover().phrases().say(entry.label), icon });
+                places.push((plugin.about().id.clone(), spot.action));
             }
         }
-        if labels.is_empty() {
+        if entries.is_empty() {
             return None;
         }
-        if let Some(boot) = ctx.state.boot.clone() {
-            labels = labels.into_iter().map(|label| menu_label(&boot.content.ui, &mut ctx.state.text, label)).collect();
-        }
-        Some((OpenMenu { given: Some(given), entries }, labels))
+        Some((OpenMenu { given: Some(given), entries: places }, entries))
     }
 
     fn choose(&mut self, ctx: &mut Ctx, menu: &OpenMenu, entry: usize) {
@@ -233,13 +265,17 @@ impl Plugins {
                 self.choose(ctx, &menu, *entry);
                 self.menu = menu;
             }
-            AdditionUse::FriendMenuAsked(asked) => self.offer_friend_menu(ctx, asked.friend),
+            AdditionUse::FriendMenuAsked(asked) => self.offer_friend_menu(ctx, *asked),
+            AdditionUse::FriendCardAsked(friend) => self.offer_friend_card(ctx, *friend),
             AdditionUse::FriendEntry(entry) => {
                 let menu = std::mem::take(&mut self.friend_menu);
                 self.choose(ctx, &menu, *entry);
             }
-            AdditionUse::FolderClicked(folder) => self.click_folder(ctx, *folder),
-            AdditionUse::FolderChosen { folder, friend } => self.choose_folder(ctx, *folder, *friend),
+            AdditionUse::FriendCardEntry(entry) => {
+                let menu = std::mem::take(&mut self.friend_card);
+                self.choose(ctx, &menu, *entry);
+            }
+            AdditionUse::FriendBarClicked(tab) => self.click_friend_bar(ctx, *tab),
             AdditionUse::TabTurned => self.turn_tab(ctx),
             AdditionUse::Pressed { name, at, x } => {
                 let outcome = self.interface.tab.as_mut().and_then(|tab| tab.press(ctx, name, *at, *x));

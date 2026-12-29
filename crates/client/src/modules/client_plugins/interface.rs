@@ -106,7 +106,7 @@ impl Interface {
 impl Plugins {
     pub fn close_all(&mut self, ctx: &mut Ctx, plugin: &str) {
         self.themes.forget(ctx.state, plugin);
-        ctx.state.additions.friend_folders.forget(plugin);
+        ctx.state.additions.friend_bar.forget(plugin);
         self.interface.windows.retain(|window| window.plugin != plugin);
         self.interface.askers.retain(|asker| asker.plugin != plugin);
         for seat in SEATS {
@@ -115,7 +115,9 @@ impl Plugins {
         self.overlays.forget(plugin);
         self.overlays.paint_floor(&mut ctx.state.dressing.painted_floor);
         ctx.state.additions.toolbar.set(Vec::new());
-        if let Some(owner) = ctx.state.additions.menu.clear() {
+        let additions = &mut ctx.state.additions;
+        let owners = [&mut additions.menu, &mut additions.friend_menu, &mut additions.friend_card].map(|menu| menu.clear());
+        for owner in owners.into_iter().flatten() {
             ctx.emit(Event::Addition(AdditionUse::MenuChanged(owner)));
         }
         if ctx.state.focus.as_ref().is_some_and(|focus| focus.owner == NAME) {

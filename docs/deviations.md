@@ -814,7 +814,8 @@ The reference has no plugins, so everything about them is ours (`docs/plugins.md
 
 ### Entries and lights of a plugin
 
-- **Here**: a plugin can add entries to the menu of a friend and turn on a light under the icons of the bottom bar.
+- **Here**: a plugin can add entries to the menu of a friend, give its entries of any menu an icon and turn on a light under the
+  icons of the bottom bar. An entry of a friend with an icon is one more button in their card of the friend bar.
 - **Reference**: it has neither.
 
 ### Zoom between two sizes
@@ -864,14 +865,14 @@ The reference has no plugins, so everything about them is ours (`docs/plugins.md
 - **Reference**: both names are always shown, and the pointer is an arrow or a hand.
 - **Code**: `hide_name`, `hide_friend_name` and `cursor` of the plugin library.
 
-### The friend bar in folders
+### A plugin arranges the friend bar
 
-- **Here**: a plugin can put the friends of the bar in folders. Each one is a tab with its name, its colour, its icon and how many
-  of its friends are online. An open one has its friends next to it, inside a frame of its colour, and a closed one shows their
-  news. The card of a friend can have a button with the list of folders. Only the player sees them, and the bar goes back to
-  normal when the plugin stops.
+- **Here**: a plugin can choose the order of the friends in the bar, the colour of their tabs and a frame round those that are
+  together, and add tabs of its own, with a name, a picture, a number and a tip. A tab of its own can hold friends: they leave the
+  bar, it says how many are online and shows their news. Only the player sees it, and the bar goes back to normal when the plugin
+  stops.
 - **Reference**: every friend who is online has a tab, one after another.
-- **Code**: `game_friend::bar::folder`, `client_plugins::friend_bar`.
+- **Code**: `game_friend::bar::added`, `additions::friend_bar`, `client_plugins::friend_bar`.
 
 ### What a plugin paints
 

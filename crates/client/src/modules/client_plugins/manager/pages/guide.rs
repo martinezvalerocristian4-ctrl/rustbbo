@@ -70,7 +70,7 @@ impl<'a> Sight<'a> {
         let named = |text: &str, name: &str| Some(text.fill_param("name", name));
         match place {
             Place::Command(name) => Some(texts.use_command.fill_param("command", name)),
-            Place::Menu { at, label } => named(in_menu(texts, *at), label),
+            Place::Menu { at, label } | Place::MenuIcon { at, label, .. } => named(in_menu(texts, *at), label),
             Place::Toolbar { tip, .. } => named(texts.use_bar, tip),
             Place::Panel { at, label } => named(in_panel(texts, *at)?, label),
             Place::Tab { at: Page::Settings, label } => named(texts.use_settings, label),

@@ -626,5 +626,5 @@ The bar with your friends, at the bottom. Everything goes back to how it was whe
 
 | Call | What it does | Permission |
 |---|---|---|
-| `FriendBar.set_folders(folders: &[FriendFolder])` | Puts the friends of the bar in folders, 12 at most. Call it again whenever one of them changes. With none, the bar is as always.  The friends that are in no folder go after them. When two plugins have folders, the bar shows those of the plugin that added them last, and the others come back when it takes them away. | [friends](permissions.md#friends) |
-| `FriendBar.set_folder_button(icon: Option<Image>, tip: impl ToString)` | Adds a button to the card of each friend of the bar, with a picture of the plugin drawn at 25 by 25 and a tip. It opens the list of your folders, without the one that has the rest, and what the player chooses arrives at the event `friend_folder_chosen`. `None` takes it away. | [friends](permissions.md#friends) |
+| `FriendBar.arrange(plan: impl FnOnce(&mut BarPlan))` | Decides which tabs the bar has and in which order: `FriendBar.arrange(\|bar\| { bar.friend(best); bar.rest(); });`. Call it again when something changes. With nothing inside, the bar is as always. No friend is lost: those you do not place and no tab holds go at the end. When two plugins arrange it, the one that did it last is seen, and the other one comes back when it stops. | [friends](permissions.md#friends) |
+| `FriendBar.set_tabs(tabs: &[BarTab])` | What `FriendBar.arrange(…)` does, with the tabs already made. | [friends](permissions.md#friends) |

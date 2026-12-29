@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::api::{Friend, Friends};
+use crate::api::Friends;
 
 /// A private message.
 #[plugin_macros::cancellable]
@@ -41,18 +41,9 @@ pub struct Invitation {
     pub text: String,
 }
 
-/// You clicked one of the folders that this plugin has put in the friend bar.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FriendFolderClicked {
-    /// Its number.
-    pub folder: u32,
-}
-
-/// You chose a folder for a friend, with the button of `FriendBar.set_folder_button(…)`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FriendFolderChosen {
-    /// The number of the folder. It can be the one where the friend already is.
-    pub folder: u32,
-    /// The friend.
-    pub friend: Friend,
+/// You clicked a tab that this plugin has added to the friend bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FriendBarClick {
+    /// The number it was given in `bar.tab(…)`.
+    pub tab: u32,
 }

@@ -38,7 +38,7 @@ fn told_in(action: &Action, phrases: &Texts) -> Action {
     told(&mut action.help);
     for place in action.places.to_mut() {
         match place {
-            Place::Menu { label, .. } | Place::Tab { label, .. } | Place::Panel { label, .. } => told(label),
+            Place::Menu { label, .. } | Place::MenuIcon { label, .. } | Place::Tab { label, .. } | Place::Panel { label, .. } => told(label),
             Place::Toolbar { tip, .. } => told(tip),
             Place::Window { title, .. } => told(title),
             _ => {}

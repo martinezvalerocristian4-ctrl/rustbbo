@@ -109,6 +109,7 @@ pub struct Plugins {
     overlays: Overlays,
     menu: OpenMenu,
     friend_menu: OpenMenu,
+    friend_card: OpenMenu,
     pages: OpenPages,
     answers: Answers,
     written: String,

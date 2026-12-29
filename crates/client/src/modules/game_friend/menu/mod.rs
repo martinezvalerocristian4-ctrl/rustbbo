@@ -1,5 +1,7 @@
 use framework::{Manifest, Module, ModuleDef};
+use ui::layout::Node;
 use ui::skin::Rect;
+use ui::tag;
 use ui::window::Window;
 
 use crate::additions::{AdditionUse, FriendMenu, MenuAdditions, MenuOwner, menu_label};
@@ -22,15 +24,26 @@ impl ModuleDef<Client> for FriendMenus {
     const MANIFEST: Manifest = Manifest::new(NAME).describe("Menu of a friend with what was added to it").autoload(37).layer(118);
 }
 
-fn place(beside: Rect, (width, height): (i32, i32), (screen_width, screen_height): (i32, i32)) -> (i32, i32) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Above,
+    Below,
+}
+
+fn place(beside: Rect, (width, height): (i32, i32), (screen_width, screen_height): (i32, i32)) -> (Side, (i32, i32)) {
     let below = beside.y + beside.h;
-    let y = if below + height <= screen_height { below } else { beside.y - height };
-    (beside.x.min(screen_width - width).max(0), y.max(0))
+    let (side, y) = if below + height <= screen_height { (Side::Below, below) } else { (Side::Above, beside.y - height) };
+    (side, (beside.x.min(screen_width - width).max(0), y.max(0)))
+}
+
+fn arrows(window: &mut Window) -> impl Iterator<Item = &mut Node> {
+    window.root.children.iter_mut().filter(|part| part.has_tag(tag::POINTER))
 }
 
 fn cut_minimize(window: &mut Window) {
     let height = window.root.find(MINIMIZE).map_or(0, |minimize| minimize.rect.h);
     window.root.rect.h -= height;
+    arrows(window).for_each(|arrow| arrow.rect.y -= height);
     if let Some(border) = window.node_mut(BORDER) {
         border.rect.h -= height;
     }
@@ -42,7 +55,7 @@ impl FriendMenus {
         let Some(asked) = self.asked.take_if(|asked| asked.friend == id) else { return };
         let owner = MenuOwner::Friend(id);
         let (Some(boot), Some(friend)) = (ctx.state.boot.clone(), ctx.state.friends.get(&id)) else { return };
-        if ctx.state.additions.friend_menu.labels(owner).is_empty() {
+        if ctx.state.additions.friend_menu.entries(owner).is_empty() {
             return;
         }
         let (ui, name) = (&boot.content.ui, friend.name.clone());
@@ -58,7 +71,10 @@ impl FriendMenus {
         cut_minimize(&mut window);
         buttons::paint_items(&mut window, BUTTONS);
         let bounds = window.root.rect;
-        let (x, y) = place(asked.beside, (bounds.w, bounds.h), ctx.state.screen.size());
+        let (side, (x, y)) = place(asked.beside, (bounds.w, bounds.h), ctx.state.screen.size());
+        if side == Side::Below {
+            arrows(&mut window).for_each(|arrow| arrow.visible = false);
+        }
         window.origin = (x - bounds.x, y - bounds.y);
         ctx.state.ui.activate(window.id());
         self.open = Some(window);
@@ -102,10 +118,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_arrow_goes_up_with_the_edge_of_the_menu() {
+        let part = |name: &str, y, h, tags: &[&str]| Node {
+            name: name.into(),
+            rect: Rect::new(0, y, 10, h),
+            tags: tags.iter().map(|&tag| tag.into()).collect(),
+            ..Node::default()
+        };
+        let border = Node { children: vec![part(MINIMIZE, 55, 18, &[])], ..part(BORDER, 0, 76, &[]) };
+        let children = vec![border, part("arrow", 74, 10, &[tag::POINTER])];
+        let mut window = Window::new(Node { children, ..part("menu", 0, 86, &[]) });
+        cut_minimize(&mut window);
+        assert_eq!((window.root.rect.h, arrows(&mut window).next().map(|arrow| arrow.rect.y)), (68, Some(56)));
+    }
+
+    #[test]
     fn a_menu_stays_inside_the_screen() {
         let screen = (800, 600);
-        assert_eq!(place(Rect::new(100, 90, 0, 0), (110, 60), screen), (100, 90));
-        assert_eq!(place(Rect::new(760, 500, 127, 100), (110, 60), screen), (690, 440));
-        assert_eq!(place(Rect::new(5, 30, 10, 580), (110, 60), screen), (5, 0));
+        assert_eq!(place(Rect::new(100, 90, 0, 0), (110, 60), screen), (Side::Below, (100, 90)));
+        assert_eq!(place(Rect::new(760, 500, 127, 100), (110, 60), screen), (Side::Above, (690, 440)));
+        assert_eq!(place(Rect::new(5, 30, 10, 580), (110, 60), screen), (Side::Above, (5, 0)));
     }
 }

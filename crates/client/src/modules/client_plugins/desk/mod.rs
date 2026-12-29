@@ -40,7 +40,7 @@ mod wired;
 
 use platform::clock::Instant;
 use plugin_host::Package;
-use plugins::api::Call;
+use plugins::api::{BarTab, Call};
 use plugins::events::EventKind;
 use plugins::phrases::Phrases;
 use plugins::rhythm;
@@ -57,7 +57,6 @@ use super::changes::ChatChange;
 use super::kept::{Charge, Kept};
 use crate::host::Ctx;
 use crate::modules::client_plugins::MOST_WISHES;
-use crate::modules::client_plugins::friend_bar::FriendBarChange;
 use crate::modules::client_plugins::theme::ThemeChange;
 use crate::modules::client_plugins::variables::VariableChange;
 
@@ -65,7 +64,7 @@ const DROPPED: &str = "dropped: too many in a short time";
 
 pub enum Wish {
     Theme(ThemeChange),
-    FriendBar(FriendBarChange),
+    FriendBar(Vec<BarTab>),
     Confirm {
         question: String,
     },

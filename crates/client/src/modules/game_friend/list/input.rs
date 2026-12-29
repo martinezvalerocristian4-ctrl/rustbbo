@@ -6,7 +6,7 @@ use super::asking::QUERY_LIMIT;
 use super::dialogs::DialogKind;
 use super::view::{self, Click, Field};
 use super::{FILTER_FIELD, FriendList, INVITE_FIELD, NAME, QUERY_FIELD};
-use crate::additions::{AdditionUse, FriendMenu};
+use crate::additions::{AdditionUse, FriendMenu, WantedEntries};
 use crate::host::{Ctx, Event, Focus, MessengerAction};
 use crate::windows::panel::wheel_distance;
 
@@ -35,7 +35,11 @@ impl FriendList {
     pub(super) fn right_click(&self, ctx: &mut Ctx, x: i32, y: i32) {
         let Some(window) = self.window.as_ref().filter(|window| self.visible && window.accepts(&ctx.state.ui, x, y)) else { return };
         if let Some(friend) = window.hit(x, y).as_deref().and_then(view::friend_at) {
-            ctx.emit(Event::Addition(AdditionUse::FriendMenuAsked(FriendMenu { friend, beside: Rect::new(x, y, 0, 0) })));
+            ctx.emit(Event::Addition(AdditionUse::FriendMenuAsked(FriendMenu {
+                friend,
+                beside: Rect::new(x, y, 0, 0),
+                entries: WantedEntries::All,
+            })));
         }
     }
 

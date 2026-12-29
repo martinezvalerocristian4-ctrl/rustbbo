@@ -4,7 +4,7 @@ This page is written from the code. Do not change it by hand.
 
 What the calls and the events give you, with its fields and what can be done with it. A thing is a picture of the moment when you asked: it does not change on its own.
 
-[Achievement](#achievement) · [Atmosphere](#atmosphere) · [BannedUser](#banneduser) · [Body](#body) · [Bot](#bot) · [Carried](#carried) · [CarriedSpot](#carriedspot) · [Collectible](#collectible) · [Collection](#collection) · [CollectorScore](#collectorscore) · [Color](#color) · [CommandInfo](#commandinfo) · [DailyTask](#dailytask) · [Date](#date) · [Day](#day) · [Drawn](#drawn) · [Effect](#effect) · [Figure](#figure) · [FloorPlan](#floorplan) · [FoundList](#foundlist) · [FoundRoom](#foundroom) · [Friend](#friend) · [FriendFolder](#friendfolder) · [FriendRequest](#friendrequest) · [Furni](#furni) · [FurniClass](#furniclass) · [FurniId](#furniid) · [FurniLook](#furnilook) · [FurniShape](#furnishape) · [FurniValue](#furnivalue) · [Garment](#garment) · [GarmentChoice](#garmentchoice) · [GarmentColor](#garmentcolor) · [Ghost](#ghost) · [GhostId](#ghostid) · [GroupEntry](#groupentry) · [Guise](#guise) · [HandItem](#handitem) · [Held](#held) · [InRoom](#inroom) · [Index](#index) · [Light](#light) · [LightId](#lightid) · [Look](#look) · [MarketDay](#marketday) · [MarketOffer](#marketoffer) · [MarketSearch](#marketsearch) · [Method](#method) · [Mood](#mood) · [Myself](#myself) · [Named](#named) · [NotificationPicture](#notificationpicture) · [Offer](#offer) · [OwnEffect](#owneffect) · [OwnedBadge](#ownedbadge) · [OwnedBot](#ownedbot) · [OwnedFurni](#ownedfurni) · [OwnedKind](#ownedkind) · [OwnedPet](#ownedpet) · [Paint](#paint) · [Painted](#painted) · [PastLine](#pastline) · [Pet](#pet) · [Photo](#photo) · [Point](#point) · [Price](#price) · [Print](#print) · [Quest](#quest) · [Request](#request) · [RewardTrack](#rewardtrack) · [RightsHolder](#rightsholder) · [RoomInfo](#roominfo) · [RoomSettings](#roomsettings) · [Sale](#sale) · [Shape](#shape) · [ShopPage](#shoppage) · [ShownGroup](#showngroup) · [Sight](#sight) · [Sketch](#sketch) · [Slot](#slot) · [SlotTouch](#slottouch) · [SnowWarMatch](#snowwarmatch) · [Song](#song) · [Spot](#spot) · [Target](#target) · [Things](#things) · [Tile](#tile) · [Timer](#timer) · [TradeSide](#tradeside) · [TradeState](#tradestate) · [TradedFurni](#tradedfurni) · [User](#user) · [WiredOwner](#wiredowner) · [WiredValue](#wiredvalue) · [WiredVariable](#wiredvariable)
+[Achievement](#achievement) · [AddedTab](#addedtab) · [Atmosphere](#atmosphere) · [BannedUser](#banneduser) · [BarPlan](#barplan) · [BarTab](#bartab) · [Body](#body) · [Bot](#bot) · [Carried](#carried) · [CarriedSpot](#carriedspot) · [Collectible](#collectible) · [Collection](#collection) · [CollectorScore](#collectorscore) · [Color](#color) · [CommandInfo](#commandinfo) · [DailyTask](#dailytask) · [Date](#date) · [Day](#day) · [Drawn](#drawn) · [Effect](#effect) · [Figure](#figure) · [FloorPlan](#floorplan) · [FoundList](#foundlist) · [FoundRoom](#foundroom) · [Friend](#friend) · [FriendRequest](#friendrequest) · [Furni](#furni) · [FurniClass](#furniclass) · [FurniId](#furniid) · [FurniLook](#furnilook) · [FurniShape](#furnishape) · [FurniValue](#furnivalue) · [Garment](#garment) · [GarmentChoice](#garmentchoice) · [GarmentColor](#garmentcolor) · [Ghost](#ghost) · [GhostId](#ghostid) · [GroupEntry](#groupentry) · [Guise](#guise) · [HandItem](#handitem) · [Held](#held) · [InRoom](#inroom) · [Index](#index) · [Light](#light) · [LightId](#lightid) · [Look](#look) · [MarketDay](#marketday) · [MarketOffer](#marketoffer) · [MarketSearch](#marketsearch) · [Method](#method) · [Mood](#mood) · [Myself](#myself) · [Named](#named) · [NotificationPicture](#notificationpicture) · [Offer](#offer) · [OwnEffect](#owneffect) · [OwnTab](#owntab) · [OwnedBadge](#ownedbadge) · [OwnedBot](#ownedbot) · [OwnedFurni](#ownedfurni) · [OwnedKind](#ownedkind) · [OwnedPet](#ownedpet) · [Paint](#paint) · [Painted](#painted) · [PastLine](#pastline) · [Pet](#pet) · [Photo](#photo) · [PlacedTab](#placedtab) · [Point](#point) · [Price](#price) · [Print](#print) · [Quest](#quest) · [Request](#request) · [RewardTrack](#rewardtrack) · [RightsHolder](#rightsholder) · [RoomInfo](#roominfo) · [RoomSettings](#roomsettings) · [Sale](#sale) · [Shape](#shape) · [ShopPage](#shoppage) · [ShownGroup](#showngroup) · [Sight](#sight) · [Sketch](#sketch) · [Slot](#slot) · [SlotTouch](#slottouch) · [SnowWarMatch](#snowwarmatch) · [Song](#song) · [Spot](#spot) · [TabPaint](#tabpaint) · [Target](#target) · [Things](#things) · [Tile](#tile) · [Timer](#timer) · [TradeSide](#tradeside) · [TradeState](#tradestate) · [TradedFurni](#tradedfurni) · [User](#user) · [WiredOwner](#wiredowner) · [WiredValue](#wiredvalue) · [WiredVariable](#wiredvariable)
 
 ## Achievement
 
@@ -21,6 +21,20 @@ An achievement and how far you are.
 | `done: i32` | What you have done of this level. |
 | `needed: i32` | What this level needs. |
 | `is_finished: bool` | Whether you have its last level. |
+
+## AddedTab
+
+A tab of yours, just added.
+
+| Method | What it does |
+|---|---|
+| `color(color: Color) -> Self` | Paints it with a colour. |
+| `frame(color: Color) -> Self` | Puts a frame of a colour round it. The tabs together with the same one share it. |
+| `icon(icon: Image) -> Self` | A picture of the plugin, of 24 by 24 at most: `.icon(image!("star.png"))`. A larger one is shrunk. |
+| `number(number: u32) -> Self` | A number at its end. A tab that holds friends says by itself how many of them are online. |
+| `tip(tip: impl ToString) -> Self` | What is read with the pointer over it, instead of its name. |
+| `holding(friends: &[i32]) -> Self` | The friends it holds, by their account numbers: they leave the bar, unless you place them too, and their news are seen on it. |
+| `holding_the_rest() -> Self` | It holds the friends that you place nowhere else and that no other tab holds. |
 
 ## Atmosphere
 
@@ -52,6 +66,26 @@ Somebody who may not enter your room.
 | Method | What it does | Permission |
 |---|---|---|
 | `unban()` | Lets them enter again. | [moderate](permissions.md#moderate) |
+
+## BarPlan
+
+The friend bar while you arrange it: what comes first is more to the left.
+
+| Method | What it does |
+|---|---|
+| `friend(id: i32) -> PlacedTab` | The tab of a friend, by their account number. It is only there while they are online. |
+| `rest() -> PlacedTab` | The friends that you place nowhere else and that no tab of yours holds. Without it, they go at the end. |
+| `tab(id: u32, name: impl ToString) -> AddedTab` | A tab of yours with a name, about 10 letters. A click on it arrives at the event `friend_bar_clicked` with this number, and each tab has its own: a second one with the same is left out. |
+
+## BarTab
+
+A tab of the friend bar, in its place.
+
+| One of | What it is |
+|---|---|
+| `Friend{ id: i32, paint: TabPaint }` | A friend, while they are online. |
+| `Rest{ paint: TabPaint }` | The friends that are nowhere else, one after another. |
+| `Own{ tab: OwnTab, paint: TabPaint }` | One of the plugin. |
 
 ## Body
 
@@ -344,20 +378,6 @@ A friend of yours.
 | `remove()` | Takes them out of your list. | [friends](permissions.md#friends) |
 | `open_profile()` | Opens their profile. |  |
 | `ask_profile()` | Asks the hotel for their profile. It arrives later at the event `profile`. | [users](permissions.md#users) |
-
-## FriendFolder
-
-A folder of the friend bar.
-
-| Field | What it is |
-|---|---|
-| `id: u32` | The number you give it. The events say it, and each folder has its own: a second one with the same number is left out. |
-| `name: String` | Its name, up to 40 letters. About 10 fit in its tab. |
-| `color: Color` | The colour of its tab. |
-| `icon: Option<Image>` | A picture of the plugin, drawn at 24 by 24: `Some(image!("star.png"))`. |
-| `friends: Vec<i32>` | The account numbers of the friends it holds. A friend that is in two goes in the first one. |
-| `is_open: bool` | Whether its friends are in the bar, next to it. A closed one shows the news of the first of its friends that has some. |
-| `has_the_rest: bool` | Whether it also holds the friends that are in no other folder. |
 
 ## FriendRequest
 
@@ -787,6 +807,20 @@ An effect of yours.
 | `seconds_left: Option<u32>` | The seconds left of the one that is open. It is none when it never ends. |
 | `is_on: bool` | Whether you have it on. |
 
+## OwnTab
+
+A tab that a plugin adds to the friend bar.
+
+| Field | What it is |
+|---|---|
+| `id: u32` | The number you give it, which the event says. |
+| `name: String` | What is written on it. |
+| `tip: String` | What is read with the pointer over it, or its name. |
+| `icon: Option<Image>` | Its picture. |
+| `number: Option<u32>` | The number at its end. |
+| `held: Vec<i32>` | The account numbers of the friends it holds. |
+| `holds_the_rest: bool` | Whether it holds the friends that are nowhere else. |
+
 ## OwnedBadge
 
 A badge of yours.
@@ -949,6 +983,15 @@ The photo a furni of the wall shows.
 | `taken: Option<Date>` | When it was taken. |
 | `text: String` | What was written under it. |
 | `address: Option<String>` | The address of the picture: `Web.open(…)` shows it in the browser. |
+
+## PlacedTab
+
+The tab of a friend, or those of the rest, just placed.
+
+| Method | What it does |
+|---|---|
+| `color(color: Color) -> Self` | Paints it with a colour. |
+| `frame(color: Color) -> Self` | Puts a frame of a colour round it. The tabs together with the same one share it. |
 
 ## Point
 
@@ -1241,6 +1284,15 @@ Where an avatar is and where it looks.
 | `height: f32` | How high it is, in tiles. |
 | `direction: Direction` | Where its body looks. |
 | `pose: Pose` | What it is doing. |
+
+## TabPaint
+
+How a tab of the friend bar is painted.
+
+| Field | What it is |
+|---|---|
+| `color: Option<Color>` | Its colour, or its own. |
+| `frame: Option<Color>` | The colour of the frame round it. The tabs together with the same one share it. |
 
 ## Target
 

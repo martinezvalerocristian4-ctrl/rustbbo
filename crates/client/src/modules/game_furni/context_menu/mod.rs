@@ -120,7 +120,7 @@ impl FurniContextMenu {
         let Some(boot) = ctx.state.boot.clone() else { return };
         let ui = &boot.content.ui;
         let owner = MenuOwner::Furni(id);
-        if self.menu.is_none() && !ctx.state.additions.menu.labels(owner).is_empty() && ctx.state.furni.floor.contains_key(&id) {
+        if self.menu.is_none() && !ctx.state.additions.menu.entries(owner).is_empty() && ctx.state.furni.floor.contains_key(&id) {
             let name = wired::title(ctx.state, &boot.gamedata, id).map(|name| menu_label(ui, &mut ctx.state.text, name));
             self.menu = Some(UsableMenu::only_additions(&ui.usable_menu.root, &ui.minimized_menu.root, id, name, now));
         }

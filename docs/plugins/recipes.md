@@ -701,63 +701,90 @@ impl Notes {
 
 ## Put your friends in folders
 
-Create the folders in the settings of the plugin, 12 at most. A click on one in the friend bar opens it or closes
-it, and the button in the card of a friend puts them in one. Choosing the folder where they already are takes them out.
+Create the folders in the settings of the plugin. A click on one in the friend bar opens it or closes it, and the
+button in the card of a friend says in which ones they are.
 
 ```rust
+#[saved]
+struct Folder {
+    #[default("New")]
+    name: String,
+    #[default(Color::BLUE)]
+    color: Color,
+    friends: Vec<i32>,
+    is_open: bool,
+}
+
 #[plugin]
 struct Folders {
-    folders: Vec<FriendFolder>,
+    folders: Vec<Folder>,
+    #[skip]
+    who: Friend,
 }
 
 #[events]
 impl Events for Folders {
-    fn started(&mut self) {
-        FriendBar.set_folder_button(Some(image!("icon.png")), "Put in a folder");
-    }
-
     fn settings_changed(&mut self) {
-        FriendBar.set_folders(&self.folders);
-    }
-
-    fn friend_folder_clicked(&mut self, click: &FriendFolderClicked) {
-        for folder in self.folders.iter_mut().filter(|folder| folder.id == click.folder) {
-            folder.is_open = !folder.is_open;
-        }
-    }
-
-    fn friend_folder_chosen(&mut self, chosen: &FriendFolderChosen) {
-        let id = chosen.friend.id;
-        for folder in &mut self.folders {
-            let was_here = folder.friends.contains(&id);
-            folder.friends.retain(|friend| *friend != id);
-            if folder.id == chosen.folder && !was_here {
-                folder.friends.push(id);
+        FriendBar.arrange(|bar| {
+            for (number, folder) in (0..).zip(&self.folders) {
+                bar.tab(number, &folder.name).color(folder.color).frame(folder.color).holding(&folder.friends);
+                for friend in folder.friends.iter().filter(|_| folder.is_open) {
+                    bar.friend(*friend).frame(folder.color);
+                }
             }
+        });
+    }
+
+    fn friend_bar_clicked(&mut self, click: &FriendBarClick) {
+        if let Some(folder) = self.folders.get_mut(click.tab as usize) {
+            folder.is_open = !folder.is_open;
         }
     }
 }
 
 #[actions]
 impl Folders {
+    #[menu(Menu::Friend, "Put in a folder", icon = "icon.png")]
+    fn choose(&mut self, friend: Friend) {
+        self.who = friend;
+        Self::CHOOSER.open();
+    }
+
+    #[window("Folders", width = 220)]
+    fn chooser(&mut self, ui: &mut Ui) {
+        ui.text(&self.who.name).bold();
+        for (number, folder) in self.folders.iter_mut().enumerate() {
+            let mut is_in = folder.friends.contains(&self.who.id);
+            let changed = ui.id(number, |ui| ui.toggle(&folder.name, &mut is_in).changed());
+            if changed {
+                folder.friends.retain(|friend| *friend != self.who.id);
+                folder.friends.extend(is_in.then_some(self.who.id));
+            }
+        }
+        if ui.button("New folder").clicked() {
+            self.folders.push(Folder { friends: vec![self.who.id], ..Folder::default() });
+        }
+    }
+
     #[settings]
     fn options(&mut self, ui: &mut Ui) {
         let mut gone = None;
-        for folder in &mut self.folders {
-            ui.id(folder.id, |ui| {
+        for (number, folder) in self.folders.iter_mut().enumerate() {
+            ui.id(number, |ui| {
                 ui.row(|ui| {
                     ui.input("", &mut folder.name).placeholder("Name");
                     ui.color("", &mut folder.color);
                     if ui.link("Delete").clicked() {
-                        gone = Some(folder.id);
+                        gone = Some(number);
                     }
                 });
             });
         }
-        self.folders.retain(|folder| Some(folder.id) != gone);
-        if self.folders.len() < 12 && ui.button("New folder").clicked() {
-            let last = self.folders.iter().map(|folder| folder.id).max().unwrap_or(0);
-            self.folders.push(FriendFolder { id: last + 1, name: "New".into(), ..FriendFolder::default() });
+        if let Some(number) = gone {
+            self.folders.remove(number);
+        }
+        if ui.button("New folder").clicked() {
+            self.folders.push(Folder::default());
         }
     }
 }

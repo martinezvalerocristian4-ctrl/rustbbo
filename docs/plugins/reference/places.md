@@ -12,7 +12,7 @@ Inside `#[actions] impl …`. A method can have several.
 |---|---|
 | `#[key(Key::F6)]` or `#[key(Modifier::Ctrl, Key::B)]` | that key runs the method. The player can choose another key. |
 | `#[command("clone")]` | writing `:clone` in the chat runs the method. The words behind it are what the method receives. |
-| `#[menu(Menu::User, "Copy the look")]` | an entry of the menu of a user, a bot, a pet or a furni, which the method receives. |
+| `#[menu(Menu::User, "Copy the look")]` | an entry of the menu of a user, a bot, a pet, a furni or a friend, which the method receives. `icon = "look.png"` gives it an image of `images/`, and in the friend bar it is then one more button of the card. |
 | `#[toolbar("icon.png", "Butler")]` | an icon of `images/` in the bottom bar, with a text when the pointer is over it. `count = self.unread` writes a number on the icon, and `active = self.is_on` lights it while something is on. |
 | `#[every(Duration::from_secs(1))]` | the method runs when the plugin starts and then again each time that much passes. |
 | `#[window("Butler", width = 320)]` | a window that the method draws. `height = 200` gives it a fixed height and `resizable = true` lets the player change its size. |

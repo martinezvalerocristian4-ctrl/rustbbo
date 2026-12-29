@@ -257,7 +257,9 @@ impl Source {
             Item::Struct(item) if matches!(item.vis, Visibility::Public(_)) && !is_hidden(&item.attrs) => {
                 self.declare(item.ident.to_string(), &item.attrs, file, is_event).fields = fields(&item.fields);
             }
-            Item::Enum(item) if file == ACTIONS && item.ident == "Place" => self.places = item.variants.iter().map(place).collect(),
+            Item::Enum(item) if file == ACTIONS && item.ident == "Place" => {
+                self.places = item.variants.iter().filter(|variant| !is_hidden(&variant.attrs)).map(place).collect()
+            }
             Item::Enum(item) if matches!(item.vis, Visibility::Public(_)) && !is_hidden(&item.attrs) => {
                 let variants = item.variants.iter().filter(|variant| !is_hidden(&variant.attrs)).map(|variant| {
                     let carried = if variant.fields.is_empty() { String::new() } else { written(&variant.fields) };

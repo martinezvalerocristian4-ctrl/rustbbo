@@ -12,7 +12,7 @@ Every method you can write in `#[events] impl Events for …`. With `&mut` it ha
 
 **Collectibles**: [collections](#collections)
 
-**Friends**: [friend_online](#friend_online), [friend_offline](#friend_offline), [friend_request](#friend_request), [private_message](#private_message), [send_private_message](#send_private_message), [invitation](#invitation), [friend_folder_clicked](#friend_folder_clicked), [friend_folder_chosen](#friend_folder_chosen)
+**Friends**: [friend_online](#friend_online), [friend_offline](#friend_offline), [friend_request](#friend_request), [private_message](#private_message), [send_private_message](#send_private_message), [invitation](#invitation), [friend_bar_clicked](#friend_bar_clicked)
 
 **Furni**: [furni_added](#furni_added), [furni_changed](#furni_changed), [furni_moved](#furni_moved), [furni_removed](#furni_removed), [use_furni](#use_furni), [place_furni](#place_furni), [move_furni](#move_furni), [pick_up_furni](#pick_up_furni)
 
@@ -483,30 +483,17 @@ A friend invites you to a room. `cancel()` stops it. Permission: [messages](perm
 | `name: String` | Their name. |
 | `text: String` | What they say. You can change it. |
 
-### friend_folder_clicked
+### friend_bar_clicked
 
 ```
-fn friend_folder_clicked(&mut self, click: &FriendFolderClicked)
+fn friend_bar_clicked(&mut self, click: &FriendBarClick)
 ```
 
-You clicked a folder of the friend bar, made with `FriendBar.set_folders(…)`. Nothing changes by itself: open it or close it with the same call.
+You clicked a tab that the plugin added with `FriendBar.arrange(…)`. Nothing changes by itself: arrange the bar again, open a window or do what the tab is for.
 
 | Field | What it is |
 |---|---|
-| `folder: u32` | Its number. |
-
-### friend_folder_chosen
-
-```
-fn friend_folder_chosen(&mut self, chosen: &FriendFolderChosen)
-```
-
-You chose a folder for a friend, with the button added by `FriendBar.set_folder_button(…)`. Nothing changes by itself: move the friend with `FriendBar.set_folders(…)`. When it is the folder where the friend already is, you can take them out. Permission: [friends](permissions.md#friends).
-
-| Field | What it is |
-|---|---|
-| `folder: u32` | The number of the folder. It can be the one where the friend already is. |
-| `friend: Friend` | The friend. |
+| `tab: u32` | The number it was given in `bar.tab(…)`. |
 
 ## Furni events
 
