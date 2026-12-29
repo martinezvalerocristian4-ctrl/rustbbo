@@ -39,6 +39,8 @@ pub const NEEDS: &[(&str, &str, &[Permission])] = &[
     ("Friend", "remove", &[Permission::Friends]),
     ("Friend", "send", &[Permission::Messages]),
     ("Friend", "set_relationship", &[Permission::Friends]),
+    ("FriendBar", "set_folder_button", &[Permission::Friends]),
+    ("FriendBar", "set_folders", &[Permission::Friends]),
     ("FriendRequest", "accept", &[Permission::Friends]),
     ("FriendRequest", "decline", &[Permission::Friends]),
     ("Friends", "accept", &[Permission::Friends]),

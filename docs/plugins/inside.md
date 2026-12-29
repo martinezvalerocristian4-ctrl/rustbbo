@@ -84,7 +84,7 @@ pointer, what goes with it, the held keys, the zoom or the heights of the room c
 | `acting.rs`, `desk/` | what makes a plugin run, and the answers to its calls |
 | `running/`, `kept/` | one plugin that runs, and what belongs to it |
 | `records/` | what the hotel has said about the things plugins ask for |
-| `window/`, `interface.rs`, `fixtures.rs` | its views, its windows and the places it has in the client |
+| `window/`, `interface.rs`, `fixtures.rs`, `friend_bar.rs` | its views, its windows and the places it has in the client |
 | `scenery/`, `theme.rs`, `changes.rs` | how it changes the room, the windows and the chat while it runs |
 | `manager/`, `orders.rs` | the window where the player finds, installs and removes plugins, and what they order there |
 | `workbench/`, `catalogue/` | what only those who write plugins see |

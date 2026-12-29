@@ -864,6 +864,15 @@ The reference has no plugins, so everything about them is ours (`docs/plugins.md
 - **Reference**: both names are always shown, and the pointer is an arrow or a hand.
 - **Code**: `hide_name`, `hide_friend_name` and `cursor` of the plugin library.
 
+### The friend bar in folders
+
+- **Here**: a plugin can put the friends of the bar in folders. Each one is a tab with its name, its colour, its icon and how many
+  of its friends are online. An open one has its friends next to it, inside a frame of its colour, and a closed one shows their
+  news. The card of a friend can have a button with the list of folders. Only the player sees them, and the bar goes back to
+  normal when the plugin stops.
+- **Reference**: every friend who is online has a tab, one after another.
+- **Code**: `game_friend::bar::folder`, `client_plugins::friend_bar`.
+
 ### What a plugin paints
 
 - **Here**: it goes back when the plugin stops. Painted tiles lie under what stands on them and are not in photos, and

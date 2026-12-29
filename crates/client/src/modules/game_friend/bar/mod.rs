@@ -1,4 +1,5 @@
 mod activity;
+mod folder;
 mod strip;
 mod views;
 
@@ -23,6 +24,7 @@ use crate::imaging::still::{Outcome, Settled};
 use crate::modules::game_settings::UiFlag;
 use crate::widgets::counter;
 use crate::widgets::spotlight::Source;
+use crate::windows::path::has;
 use crate::windows::{WindowPainter, autosize};
 
 const ALL_FRIENDS: &str = "icon_all_friends";
@@ -59,6 +61,7 @@ pub struct FriendBarModule {
     has_opened: bool,
     last_event: i32,
     is_collapsed: bool,
+    folders: u32,
 }
 
 impl ModuleDef<Client> for FriendBarModule {
@@ -192,7 +195,7 @@ impl FriendBarModule {
     fn follow_selection(&mut self, ctx: &mut Ctx) {
         let selected = self.bar.as_ref().and_then(|bar| bar.selected).and_then(|tab| match tab {
             Tab::Friend(id) => Some(id),
-            Tab::Find(_) => None,
+            Tab::Find(_) | Tab::Folder(_) => None,
         });
         if selected == self.viewed {
             return;
@@ -232,6 +235,28 @@ impl FriendBarModule {
             bar.selected = None;
             self.dirty = true;
             return self.open_games(ctx, id);
+        }
+        let are_folders_current = ctx.state.additions.friend_folders.revision() == self.folders;
+        match owner.filter(|_| ctx.state.ui.topmost(bar.window.id(), x, y)) {
+            Some(Tab::Folder(_)) if !are_folders_current => return,
+            Some(Tab::Folder(id)) => {
+                bar.selected = None;
+                self.dirty = true;
+                return ctx.emit(Event::Addition(AdditionUse::FolderClicked(id)));
+            }
+            Some(Tab::Friend(friend)) => {
+                if let Some(folder) = folder::picked(&path).filter(|_| are_folders_current) {
+                    bar.selected = None;
+                    self.dirty = true;
+                    return ctx.emit(Event::Addition(AdditionUse::FolderChosen { folder, friend }));
+                }
+                if has(&path, folder::BUTTON) {
+                    bar.choosing = if bar.choosing == Some(friend) { None } else { Some(friend) };
+                    self.dirty = true;
+                    return;
+                }
+            }
+            _ => {}
         }
         match path.last().map(String::as_str) {
             Some("collapse_left") => return self.collapse(ctx, false),
@@ -319,7 +344,7 @@ impl FriendBarModule {
         let mut ready = true;
         for (face, tab) in self.faces.iter_mut().zip(tabs) {
             let Tab::Friend(id) = *tab else {
-                face.quads.clear();
+                *face = Face::default();
                 continue;
             };
             let Some(friend) = self.friends.iter().find(|f| f.id == id) else { continue };
@@ -433,7 +458,10 @@ impl Module<Client> for FriendBarModule {
         });
         let (screen_w, screen_h) = ctx.state.screen.size();
         let width = screen_w - ctx.state.hud.toolbar_right;
-        if self.dirty || width != self.width {
+        let folders = &ctx.state.additions.friend_folders;
+        if self.dirty || width != self.width || folders.revision() != self.folders {
+            self.folders = folders.revision();
+            bar.set_folders(folders.shown().map(|(_, set)| set));
             bar.rebuild(&self.friends, width, &boot.gamedata, self.message.as_ref().unwrap_or(&Node::default()));
             autosize(&mut bar.window, ui, &mut ctx.state.text);
             self.width = width;
@@ -468,6 +496,7 @@ impl Module<Client> for FriendBarModule {
         let state = &mut *ctx.state;
         let Some(bar) = self.bar.as_mut() else { return };
         let slots: Vec<(&str, &[Quad])> = self.faces.iter().map(|face| (face.slot.as_str(), face.quads.as_slice())).collect();
+        bar.paint_frames(state.screen.white, &mut frame.overlay);
         WindowPainter::new(ui, &mut state.assets, &mut state.text, &mut frame.overlay)
             .with_bitmaps(&slots)
             .window(&mut bar.window, &mut state.ui);

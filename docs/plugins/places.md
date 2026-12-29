@@ -163,6 +163,53 @@ impl Mentions {
 }
 ```
 
+## The friend bar
+
+The friends of the bar at the bottom can go in folders. This one keeps them all in one, which opens and closes with a click:
+
+```rust
+#[plugin]
+struct Tidy {
+    is_open: bool,
+}
+
+#[events]
+impl Events for Tidy {
+    fn settings_changed(&mut self) {
+        let friends = FriendFolder {
+            id: 1,
+            name: "Friends".into(),
+            color: Color::BLUE,
+            is_open: self.is_open,
+            has_the_rest: true,
+            ..FriendFolder::default()
+        };
+        FriendBar.set_folders(&[friends]);
+    }
+
+    fn friend_folder_clicked(&mut self) {
+        self.is_open = !self.is_open;
+    }
+}
+```
+
+A folder is a tab of the bar with its name, its colour, its icon and how many of its friends are online. While it is open,
+its friends are next to it, inside a frame of its colour. While it is closed, it shows their news, such as a game or an
+achievement.
+
+`friends` has the account numbers of those it holds. The friends that are in no folder go after the folders, or in the one
+with `has_the_rest`.
+
+`FriendBar.set_folder_button(Some(image!("icon.png")), "Put in a folder")` adds a button to the card of each friend. It
+opens the list of folders, without the one with `has_the_rest`, and `friend_folder_chosen` says which one was chosen.
+
+Nothing changes by itself after a click or a choice: call `set_folders` again with the folders as they are now. With an
+empty list, or when the plugin stops, the bar goes back to normal. There can be 12 at most. If two plugins have folders,
+the bar shows those of the plugin that added them last.
+
+It needs the permission `friends`. [Put your friends in folders](recipes.md#put-your-friends-in-folders) is a whole plugin
+that does it.
+
 ## A window
 
 ```rust

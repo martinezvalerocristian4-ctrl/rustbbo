@@ -9,6 +9,7 @@ mod desk;
 mod disk;
 mod entrance;
 mod fixtures;
+mod friend_bar;
 mod gates;
 mod happenings;
 #[cfg(test)]

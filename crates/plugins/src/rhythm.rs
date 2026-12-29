@@ -28,8 +28,12 @@ impl Rhythm {
     }
 
     pub fn allows(self, call: &Call) -> bool {
-        self != Self::Repeated || call.is_read() || !call.permission().is_some_and(acts)
+        self != Self::Repeated || call.is_read() || is_only_seen(call) || !call.permission().is_some_and(acts)
     }
+}
+
+fn is_only_seen(call: &Call) -> bool {
+    matches!(call, Call::FriendBar(_))
 }
 
 fn acts(permission: Permission) -> bool {

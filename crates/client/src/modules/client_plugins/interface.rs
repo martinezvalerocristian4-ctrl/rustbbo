@@ -106,6 +106,7 @@ impl Interface {
 impl Plugins {
     pub fn close_all(&mut self, ctx: &mut Ctx, plugin: &str) {
         self.themes.forget(ctx.state, plugin);
+        ctx.state.additions.friend_folders.forget(plugin);
         self.interface.windows.retain(|window| window.plugin != plugin);
         self.interface.askers.retain(|asker| asker.plugin != plugin);
         for seat in SEATS {

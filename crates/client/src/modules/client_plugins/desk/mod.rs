@@ -6,6 +6,7 @@ mod clock;
 mod collectibles;
 mod console;
 mod floor_editor;
+mod friend_bar;
 mod friends;
 mod games;
 mod groups;
@@ -56,6 +57,7 @@ use super::changes::ChatChange;
 use super::kept::{Charge, Kept};
 use crate::host::Ctx;
 use crate::modules::client_plugins::MOST_WISHES;
+use crate::modules::client_plugins::friend_bar::FriendBarChange;
 use crate::modules::client_plugins::theme::ThemeChange;
 use crate::modules::client_plugins::variables::VariableChange;
 
@@ -63,6 +65,7 @@ const DROPPED: &str = "dropped: too many in a short time";
 
 pub enum Wish {
     Theme(ThemeChange),
+    FriendBar(FriendBarChange),
     Confirm {
         question: String,
     },

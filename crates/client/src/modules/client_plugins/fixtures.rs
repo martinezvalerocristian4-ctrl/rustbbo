@@ -97,6 +97,7 @@ impl Plugins {
     }
 
     pub(super) fn keep_icons(&self, ctx: &mut Ctx) {
+        self.keep_folder_icons(ctx);
         for index in 0..ctx.state.additions.toolbar.icons().len() {
             let (plugin, action) = numbered(ctx.state.additions.toolbar.icons()[index].id);
             let Some(plugin) = self.running.get(plugin) else { continue };
@@ -237,6 +238,8 @@ impl Plugins {
                 let menu = std::mem::take(&mut self.friend_menu);
                 self.choose(ctx, &menu, *entry);
             }
+            AdditionUse::FolderClicked(folder) => self.click_folder(ctx, *folder),
+            AdditionUse::FolderChosen { folder, friend } => self.choose_folder(ctx, *folder, *friend),
             AdditionUse::TabTurned => self.turn_tab(ctx),
             AdditionUse::Pressed { name, at, x } => {
                 let outcome = self.interface.tab.as_mut().and_then(|tab| tab.press(ctx, name, *at, *x));

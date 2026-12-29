@@ -10,7 +10,8 @@ Many ask the player for some [permission](limits.md#permissions): `cargo plugin 
   [say something with a key](#say-something-with-a-key) · [roll a dice](#roll-a-dice)
 - **People**: [know when a friend comes](#know-when-a-friend-comes) · [hide everybody](#hide-everybody) ·
   [hide those dressed the same](#hide-those-dressed-the-same) · [add something to the menu of a user](#add-something-to-the-menu-of-a-user) ·
-  [see who has come](#see-who-has-come) · [remember something about somebody](#remember-something-about-somebody)
+  [see who has come](#see-who-has-come) · [remember something about somebody](#remember-something-about-somebody) ·
+  [put your friends in folders](#put-your-friends-in-folders)
 - **Room**: [change the light and the background](#change-the-light-and-the-background) ·
   [show numbers over the furni](#show-numbers-over-the-furni) · [use furni with one click](#use-furni-with-one-click) ·
   [click what is behind](#click-what-is-behind) · [try a furni before having it](#try-a-furni-before-having-it) ·
@@ -697,6 +698,73 @@ impl Notes {
     }
 }
 ```
+
+## Put your friends in folders
+
+Create the folders in the settings of the plugin, 12 at most. A click on one in the friend bar opens it or closes
+it, and the button in the card of a friend puts them in one. Choosing the folder where they already are takes them out.
+
+```rust
+#[plugin]
+struct Folders {
+    folders: Vec<FriendFolder>,
+}
+
+#[events]
+impl Events for Folders {
+    fn started(&mut self) {
+        FriendBar.set_folder_button(Some(image!("icon.png")), "Put in a folder");
+    }
+
+    fn settings_changed(&mut self) {
+        FriendBar.set_folders(&self.folders);
+    }
+
+    fn friend_folder_clicked(&mut self, click: &FriendFolderClicked) {
+        for folder in self.folders.iter_mut().filter(|folder| folder.id == click.folder) {
+            folder.is_open = !folder.is_open;
+        }
+    }
+
+    fn friend_folder_chosen(&mut self, chosen: &FriendFolderChosen) {
+        let id = chosen.friend.id;
+        for folder in &mut self.folders {
+            let was_here = folder.friends.contains(&id);
+            folder.friends.retain(|friend| *friend != id);
+            if folder.id == chosen.folder && !was_here {
+                folder.friends.push(id);
+            }
+        }
+    }
+}
+
+#[actions]
+impl Folders {
+    #[settings]
+    fn options(&mut self, ui: &mut Ui) {
+        let mut gone = None;
+        for folder in &mut self.folders {
+            ui.id(folder.id, |ui| {
+                ui.row(|ui| {
+                    ui.input("", &mut folder.name).placeholder("Name");
+                    ui.color("", &mut folder.color);
+                    if ui.link("Delete").clicked() {
+                        gone = Some(folder.id);
+                    }
+                });
+            });
+        }
+        self.folders.retain(|folder| Some(folder.id) != gone);
+        if self.folders.len() < 12 && ui.button("New folder").clicked() {
+            let last = self.folders.iter().map(|folder| folder.id).max().unwrap_or(0);
+            self.folders.push(FriendFolder { id: last + 1, name: "New".into(), ..FriendFolder::default() });
+        }
+    }
+}
+```
+
+The events only change the field. `settings_changed` runs after them, and when the plugin starts, so the bar always shows what
+is saved.
 
 ## Look for a furni I have
 

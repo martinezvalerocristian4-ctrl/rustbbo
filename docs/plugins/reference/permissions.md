@@ -96,9 +96,9 @@ Events: [moderator_alert](events.md#moderator_alert).
 
 See your friends, follow them, accept them and remove them.
 
-Calls: [`Friends.all`](calls.md#friends), [`Friends.online`](calls.md#friends), [`Friends.named`](calls.md#friends), [`Friends.with_id`](calls.md#friends), [`Friends.follow`](calls.md#friends), [`Friends.set_relationship`](calls.md#friends), [`Friends.requests`](calls.md#friends), [`Friends.accept`](calls.md#friends), [`Friends.decline`](calls.md#friends), [`Friends.remove`](calls.md#friends).
+Calls: [`Friends.all`](calls.md#friends), [`Friends.online`](calls.md#friends), [`Friends.named`](calls.md#friends), [`Friends.with_id`](calls.md#friends), [`Friends.follow`](calls.md#friends), [`Friends.set_relationship`](calls.md#friends), [`Friends.requests`](calls.md#friends), [`Friends.accept`](calls.md#friends), [`Friends.decline`](calls.md#friends), [`Friends.remove`](calls.md#friends), [`FriendBar.set_folders`](calls.md#friendbar), [`FriendBar.set_folder_button`](calls.md#friendbar).
 
-Events: [friend_online](events.md#friend_online), [friend_offline](events.md#friend_offline), [friend_request](events.md#friend_request).
+Events: [friend_online](events.md#friend_online), [friend_offline](events.md#friend_offline), [friend_request](events.md#friend_request), [friend_folder_chosen](events.md#friend_folder_chosen).
 
 ## messages
 

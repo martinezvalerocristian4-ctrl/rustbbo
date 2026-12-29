@@ -1,9 +1,11 @@
+mod friend_folders;
 mod icons;
 mod menu;
 mod pictures;
 mod stand;
 mod views;
 
+pub use self::friend_folders::{FolderButton, FolderChange, FolderSet, FriendFolder, FriendFolders};
 pub use self::icons::{ToolbarAddition, ToolbarAdditions};
 pub use self::menu::{FriendMenu, MenuAdditions, MenuOwner, menu_label};
 pub use self::pictures::{PLUGINS_BUTTON_ICON, PLUGINS_ICON, adopt_pictures};
@@ -18,6 +20,7 @@ pub struct Additions {
     pub toolbar: ToolbarAdditions,
     pub menu: MenuAdditions,
     pub friend_menu: MenuAdditions,
+    pub friend_folders: FriendFolders,
     pub settings: AddedTabs,
     pub stand: StandRoom,
     pub profile: Option<ShownProfile>,
@@ -33,6 +36,8 @@ pub enum AdditionUse {
     MenuEntry(usize),
     FriendMenuAsked(FriendMenu),
     FriendEntry(usize),
+    FolderClicked(u32),
+    FolderChosen { folder: u32, friend: i32 },
     TabTurned,
     Pressed { name: String, at: ui::skin::Rect, x: i32 },
     Clicked { name: String, at: ui::skin::Rect },
