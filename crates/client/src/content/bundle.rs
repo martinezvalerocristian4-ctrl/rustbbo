@@ -75,7 +75,7 @@ impl Bundle {
     }
 
     pub(super) async fn archive(http: &Http, url: &str) -> Result<Self, String> {
-        let archive = assets::hab::HabArchive::parse(http.get(url).await.map_err(|e| e.to_string())?).map_err(|e| format!("{url}: {e}"))?;
+        let archive = assets::hab::HabArchive::parse(http.get_patiently(url).await.map_err(|e| e.to_string())?).map_err(|e| format!("{url}: {e}"))?;
         let mut files: AHashMap<Box<str>, Box<str>> =
             archive.entries.iter().map(|e| (e.name.clone().into_boxed_str(), e.name.clone().into_boxed_str())).collect();
         alias(&mut files, archive.aliases.iter().filter(|a| a.is_rename()).map(|a| (a.name.clone(), a.target.clone())));

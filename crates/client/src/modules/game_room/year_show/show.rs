@@ -101,7 +101,7 @@ impl Show {
         if !(0.0..=SECONDS).contains(&seconds) {
             return;
         }
-        let brush = &mut Brush::new(marks, scene.width);
+        let brush = &mut Brush::new(marks, seconds, scene.width);
         for board in scene.boards {
             houses(brush, seconds, board);
         }

@@ -4,6 +4,7 @@ use assets::image::Rgba;
 use avatar::compose::{Composer, Gesture, Pose};
 
 use super::crowd::{Face, Place, Star};
+use super::rockets::Rocket;
 use crate::host::State;
 use crate::imaging::portrait::Faces;
 
@@ -23,34 +24,33 @@ pub struct Portraits {
     waiting: VecDeque<Sitter>,
 }
 
-fn glow(red: f64, green: f64, blue: f64, light: f64) -> u32 {
-    let above = |limit: f64, bright: u32, dim: u32| if light > limit { bright } else { dim };
+fn rocket_of(red: f64, green: f64, blue: f64, light: f64) -> Rocket {
     if blue > red + 28.0 && blue > green + 10.0 {
-        above(0.5, 0x61_D8FF, 0x71_89FF)
+        if light > 0.5 { Rocket::Teal } else { Rocket::Violet }
     } else if blue > red + 10.0 && green > red + 30.0 {
-        0x3F_FFD4
+        Rocket::Teal
     } else if green > blue + 20.0 && green > red + 13.0 {
-        0x5B_F78C
+        Rocket::Green
     } else if red > green + 45.0 && blue > green + 16.0 {
-        0xFF_70C2
+        Rocket::Pink
     } else if green > red && green > blue + 50.0 {
-        above(0.6, 0xDC_FF39, 0x80_DA17)
+        if light > 0.6 { Rocket::Rings } else { Rocket::Green }
     } else if blue > green + 25.0 && red > green + 25.0 {
-        if red > blue { 0xFE_5A9E } else { 0x98_6DFF }
+        if red > blue { Rocket::Red } else { Rocket::Violet }
     } else if red > green * 3.0 {
-        0xFF_3153
+        Rocket::Red
     } else if red - blue < 17.0 {
-        above(0.72, 0xD9_FFF8, above(0.33, 0x63_DAFF, 0x58_86FE))
-    } else if light < 0.24 {
-        0xCC_6554
-    } else if light < 0.4 {
-        0xFF_8053
+        Rocket::Ice
+    } else if (0.24..0.4).contains(&light) {
+        Rocket::Orange
+    } else if light > 0.4 {
+        Rocket::Gold
     } else {
-        above(0.74, 0xFF_DB9C, above(0.4, 0xFF_923E, 0xE3_5B28))
+        Rocket::Red
     }
 }
 
-fn face(image: &Rgba, outline: u32) -> Option<Face> {
+fn face(image: &Rgba, outline: Rocket) -> Option<Face> {
     let (wide, high) = (image.width as usize, image.height as usize);
     let pixel = |x: usize, y: usize| -> [u8; 4] {
         let at = (y * wide + x) * 4;
@@ -86,7 +86,7 @@ fn face(image: &Rgba, outline: u32) -> Option<Face> {
             stars.push(Star {
                 x: ((x - left) as f64 - (width - 1.0) / 2.0) / height,
                 y: ((y - top) as f64 - (height - 1.0) / 2.0) / height,
-                color: if is_dark { outline } else { glow(red, green, blue, light) },
+                rocket: if is_dark { outline } else { rocket_of(red, green, blue, light) },
                 brightness: if is_dark { 0.72 } else { 0.31 + 0.69 * light },
             });
         }
@@ -108,7 +108,7 @@ impl Portraits {
         if let Some((user, image)) = state.darkroom.take()
             && let Some(place) = places.iter_mut().find(|place| place.user == user)
         {
-            place.face = image.and_then(|image| face(&image, place.color));
+            place.face = image.and_then(|image| face(&image, place.rocket));
         }
         while state.darkroom.is_free() && self.waiting.front().is_some_and(|sitter| sitter.next <= seconds) {
             let Some(sitter) = self.waiting.pop_front() else { return };
@@ -151,14 +151,14 @@ mod tests {
             let color = if (x, y) == (2, 1) { [200, 20, 20, 255] } else { [0, 0, 0, 255] };
             pixels[(y * 5 + x) * 4..][..4].copy_from_slice(&color);
         }
-        let face = face(&Rgba { width: 5, height: 5, pixels }, 7).expect("a face");
+        let face = face(&Rgba { width: 5, height: 5, pixels }, Rocket::Teal).expect("a face");
         assert_eq!((face.width, face.height, face.stars.len()), (3.0, 3.0, 8));
-        assert_eq!((face.stars[0].color, face.stars[0].brightness, face.stars[1].color), (7, 0.72, 0xFF_3153));
+        assert_eq!((face.stars[0].rocket, face.stars[0].brightness, face.stars[1].rocket), (Rocket::Teal, 0.72, Rocket::Red));
         assert_eq!((face.stars[0].x, face.stars[7].y), (-1.0 / 3.0, 1.0 / 3.0));
     }
 
     #[test]
     fn an_empty_picture_has_no_face() {
-        assert_eq!(face(&Rgba { width: 2, height: 2, pixels: vec![0; 16] }, 7), None);
+        assert_eq!(face(&Rgba { width: 2, height: 2, pixels: vec![0; 16] }, Rocket::Teal), None);
     }
 }

@@ -1,5 +1,7 @@
 use std::f64::consts::TAU;
 
+use super::rockets::Rocket;
+
 pub const CREAM: u32 = 0xFF_F8E6;
 pub const PALE: u32 = 0xFF_F3AE;
 pub const AMBER: u32 = 0xFF_B759;
@@ -11,6 +13,10 @@ pub const SUNSET: [u32; 4] = [PALE, 0xFF_B64A, 0xFF_7841, RED];
 const SPARKS: [u32; 4] = [PALE, 0xFE_6C96, 0x84_F9FB, AMBER];
 
 const LEAST_SEEN: f64 = 0.01;
+const BURST_TICKS: u32 = 48;
+const LAST_TICKS: f64 = 13.0;
+const FRONT_SHINE: f64 = 1.36;
+const TWINKLES: f64 = 12.0;
 const TITLE: (f64, f64) = (240.0, 64.0);
 const TITLE_WIDTH: f64 = 408.0;
 
@@ -20,7 +26,18 @@ type Pair = (f64, f64);
 pub enum Glow {
     Drone,
     Halo,
-    Ember,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Depth {
+    Sky,
+    Front,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strength {
+    Whole,
+    BehindAFace,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +45,8 @@ pub enum Mark {
     Glow { glow: Glow, at: (f64, f64), radius: f64, color: u32, alpha: f64 },
     Light { at: (f64, f64), size: (f64, f64), color: u32, alpha: f64 },
     Paint { at: (f64, f64), size: (f64, f64), slant: f64, color: u32, alpha: f64 },
+    Burst { key: i32, at: (f64, f64), rocket: Rocket, tick: u32, alpha: f64 },
+    Star { at: (f64, f64), rocket: Rocket, frame: u16, alpha: f64, depth: Depth },
 }
 
 pub fn clamp(value: f64) -> f64 {
@@ -79,13 +98,15 @@ pub fn particles(count: usize) -> Vec<Particle> {
 
 pub struct Brush<'m> {
     marks: &'m mut Vec<Mark>,
+    seconds: f64,
+    stars: u32,
     pub width: f64,
     pub fit: f64,
 }
 
 impl<'m> Brush<'m> {
-    pub fn new(marks: &'m mut Vec<Mark>, width: f64) -> Self {
-        Self { marks, width, fit: (width / TITLE_WIDTH).min(1.0) }
+    pub fn new(marks: &'m mut Vec<Mark>, seconds: f64, width: f64) -> Self {
+        Self { marks, seconds, stars: 0, width, fit: (width / TITLE_WIDTH).min(1.0) }
     }
 
     pub fn out_of_the_title(&self, (x, y): (f64, f64)) -> f64 {
@@ -107,8 +128,35 @@ impl<'m> Brush<'m> {
         self.glow(Glow::Halo, at, radius, color, alpha);
     }
 
-    pub fn ember(&mut self, at: (f64, f64), color: u32, size: f64, alpha: f64) {
-        self.glow(Glow::Ember, at, size * 3.0, color, alpha);
+    pub fn burst(&mut self, key: i32, since: f64, at: (f64, f64), rocket: Rocket, strength: Strength) {
+        let (speed, shown) = match strength {
+            Strength::Whole => (24.0, 1.0),
+            Strength::BehindAFace => (17.0, 0.9 - 0.6 * (since / 1.1).min(1.0)),
+        };
+        let tick = (since * speed).floor();
+        if (0.0..f64::from(BURST_TICKS)).contains(&tick) {
+            let alpha = ((f64::from(BURST_TICKS) - tick) / LAST_TICKS).min(1.0) * shown;
+            self.marks.push(Mark::Burst { key, at, rocket, tick: tick as u32, alpha });
+        }
+    }
+
+    fn twinkle(&mut self, at: (f64, f64), rocket: Rocket, phase: f64, alpha: f64, depth: Depth) {
+        let frames = rocket.frames();
+        let step = (self.seconds * TWINKLES + phase * frames.len() as f64).floor() as usize;
+        self.marks.push(Mark::Star { at, rocket, frame: frames[step % frames.len()], alpha: alpha.min(1.0), depth });
+    }
+
+    pub fn star(&mut self, at: (f64, f64), rocket: Rocket, alpha: f64) {
+        if alpha > LEAST_SEEN {
+            self.twinkle(at, rocket, f64::from(self.stars), alpha * FRONT_SHINE, Depth::Front);
+            self.stars += 1;
+        }
+    }
+
+    pub fn star_in_the_sky(&mut self, at: (f64, f64), rocket: Rocket, phase: f64, alpha: f64) {
+        if alpha > LEAST_SEEN {
+            self.twinkle(at, rocket, phase, alpha * rocket.shine_in_the_sky(), Depth::Sky);
+        }
     }
 
     pub fn sparkle(&mut self, (x, y): (f64, f64), radius: f64, alpha: f64) {

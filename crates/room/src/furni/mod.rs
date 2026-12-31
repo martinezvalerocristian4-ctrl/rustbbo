@@ -26,7 +26,7 @@ use proto::messages::StuffValues;
 
 pub use guild::GuildData;
 pub use logic::{recolor_of, rental_state};
-pub use particles::{Spark, SparkCanvas};
+pub use particles::{Emission, Spark, SparkCanvas};
 pub use shore::{Shore, Strip};
 pub use visualization::{FurniVisualization, ThumbnailSlot, thumbnail_slot, view_direction};
 

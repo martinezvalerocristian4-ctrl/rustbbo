@@ -55,8 +55,7 @@ impl Particle {
 }
 
 #[derive(Debug, Clone)]
-struct Emission {
-    emitter: usize,
+pub struct Emission {
     body: Body,
     age: i32,
     emitted: usize,
@@ -85,6 +84,7 @@ pub struct SparkCanvas {
 #[derive(Debug, Clone, Default)]
 pub struct Particles {
     system: Option<usize>,
+    emitter: usize,
     emission: Option<Emission>,
     ready: bool,
     canvas: SparkCanvas,
@@ -114,10 +114,9 @@ fn direction(shape: EmissionShape, dice: &mut impl Dice) -> DVec3 {
 }
 
 impl Emission {
-    fn new(index: usize, emitter: &Emitter) -> Self {
+    pub fn new(emitter: &Emitter) -> Self {
         let velocity = DVec3::new(0.0, emitter.direction, 0.0).normalize_or_zero() * emitter.force;
         Self {
-            emitter: index,
             body: Body::launched(DVec3::ZERO, velocity),
             age: 0,
             emitted: 0,
@@ -147,7 +146,15 @@ impl Emission {
         }
     }
 
-    fn step(&mut self, emitter: &Emitter, dice: &mut impl Dice) {
+    pub fn at(&self) -> DVec3 {
+        self.body.at
+    }
+
+    pub fn particles(&self) -> impl ExactSizeIterator<Item = (DVec3, i32)> {
+        self.particles.iter().map(|particle| (particle.body.at, particle.age))
+    }
+
+    pub fn step(&mut self, emitter: &Emitter, dice: &mut impl Dice) {
         self.exploded |= self.burning;
         self.age += 1;
         let more = self.emitted < emitter.max_particles;
@@ -175,7 +182,7 @@ impl Particles {
     fn current<'a>(&self, model: &'a FurniModel) -> Option<(&'a ParticleSystem, &'a Emitter, &Emission)> {
         let system = model.particle_systems.get(self.system?)?;
         let emission = self.emission.as_ref()?;
-        Some((system, system.emitters.get(emission.emitter)?, emission))
+        Some((system, system.emitters.get(self.emitter)?, emission))
     }
 
     pub fn set_composed(&mut self, composed: bool) {
@@ -195,7 +202,8 @@ impl Particles {
         self.fresh = true;
         let Some(system) = self.system.and_then(|index| model.particle_systems.get(index)) else { return };
         let index = system.emitters.iter().position(|emitter| emitter.id == animation);
-        self.emission = index.map(|index| Emission::new(index, &system.emitters[index]));
+        self.emission = index.map(|index| Emission::new(&system.emitters[index]));
+        self.emitter = index.unwrap_or_default();
     }
 
     pub fn select(&mut self, model: &FurniModel, scale: i32) {

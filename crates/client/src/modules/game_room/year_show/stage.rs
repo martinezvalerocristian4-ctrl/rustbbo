@@ -5,11 +5,12 @@ use super::brush::{between, ease, next_random};
 use super::show::{Billboard, Spot};
 use super::stops::LASTS;
 use crate::engine::assets::{AssetStore, Decoded};
-use crate::host::State;
+use crate::host::{Screen, State};
 use crate::scene::painter::Painter;
 
 const WIDE: f64 = 330.0;
 const HIGH: f64 = 294.0;
+const LARGEST_PICTURE: (f64, f64) = (1280.0, 800.0);
 const LAMP: &str = "room_info15_lamp1";
 const BLANKET: &str = "room_pcnc15_blanket";
 const BOARD: &str = "ads_background";
@@ -34,6 +35,7 @@ pub struct Frame {
     pub unit: f64,
     pub left: f64,
     pub top: f64,
+    pub pixel: f64,
     size: (f64, f64),
 }
 
@@ -65,11 +67,31 @@ fn color_at(stops: &[(f64, u32, f64)], at: f64) -> (u32, f64) {
     (mixed(pair[0].1, pair[1].1, part), between(pair[0].2, pair[1].2, part))
 }
 
+fn pixel((width, height): (f64, f64)) -> f64 {
+    (width / LARGEST_PICTURE.0).max(height / LARGEST_PICTURE.1).round().max(1.0)
+}
+
+fn behind(screen: &Screen, tex: TexRect, (x, y): (f64, f64), (wide, high): (f64, f64)) -> Quad {
+    let (left, top) = screen.unzoom(x as f32, y as f32);
+    let factor = f64::from(screen.room_factor());
+    Quad::sprite(tex, left, top, false).scaled((wide / factor) as f32, (high / factor) as f32)
+}
+
 impl Frame {
     pub fn of((width, height): (i32, i32)) -> Self {
         let size = (f64::from(width), f64::from(height));
         let unit = (size.0 / WIDE).min(size.1 / HIGH);
-        Self { unit, left: size.0 / 2.0 - 240.0 * unit, top: (size.1 - HIGH * unit) / 2.0, size }
+        Self { unit, left: size.0 / 2.0 - 240.0 * unit, top: (size.1 - HIGH * unit) / 2.0, pixel: pixel(size), size }
+    }
+
+    pub fn dot(&self, (x, y): (f64, f64), half: u16) -> (f64, f64) {
+        let snapped = |value: f64| ((value / self.pixel + 0.5).floor() - f64::from(half)) * self.pixel;
+        (snapped(self.left + x * self.unit), snapped(self.top + y * self.unit))
+    }
+
+    pub fn behind(&self, screen: &Screen, tex: TexRect, dot: (f64, f64), side: u16) -> Quad {
+        let side = f64::from(side) * self.pixel;
+        behind(screen, tex, dot, (side, side))
     }
 
     pub fn width(&self) -> f64 {
@@ -93,9 +115,13 @@ impl Frame {
         }
     }
 
-    pub fn night(&self, state: &mut State, ms: f64, painter: &mut Painter) {
+    pub fn sky_shown(ms: f64) -> f64 {
         let total = LASTS as f64;
-        let shown = ease(ms, 0.0, 950.0) * (1.0 - ease(ms, total - 2_000.0, total));
+        ease(ms, 0.0, 950.0) * (1.0 - ease(ms, total - 2_000.0, total))
+    }
+
+    pub fn night(&self, state: &mut State, ms: f64, painter: &mut Painter) {
+        let shown = Self::sky_shown(ms);
         if shown <= 0.0 {
             return;
         }
@@ -104,14 +130,10 @@ impl Frame {
         let screen = &state.screen;
         let mut order = f64::from(f32::MAX);
         let mut place = |tex: TexRect, (x, y): (f64, f64), (wide, high): (f64, f64), color: u32, alpha: f64| {
-            let (left, top) = screen.unzoom((self.left + x * self.unit) as f32, (self.top + y * self.unit) as f32);
-            let factor = f64::from(screen.room_factor());
-            let size = ((wide * self.unit / factor) as f32, (high * self.unit / factor) as f32);
+            let at = (self.left + x * self.unit, self.top + y * self.unit);
             order -= f64::from(f32::MAX) * 1e-6;
-            painter.push_undyed(
-                order,
-                Quad::sprite(tex, left, top, false).scaled(size.0, size.1).tint(color, 255).opacity((alpha * shown) as f32),
-            );
+            let quad = behind(screen, tex, at, (wide * self.unit, high * self.unit));
+            painter.push_undyed(order, quad.tint(color, 255).opacity((alpha * shown) as f32));
         };
         let (left, top) = self.inside((0.0, 0.0));
         let wide = self.width();

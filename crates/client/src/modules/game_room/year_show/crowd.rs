@@ -1,4 +1,5 @@
 use super::brush::{next_random, part_of};
+use super::rockets::Rocket;
 
 const FROM: f64 = 32.5;
 const LASTS: f64 = 25.0;
@@ -8,7 +9,7 @@ const LONGEST_WAVE: f64 = 3.6;
 pub struct Star {
     pub x: f64,
     pub y: f64,
-    pub color: u32,
+    pub rocket: Rocket,
     pub brightness: f64,
 }
 
@@ -27,7 +28,7 @@ pub struct Place {
     pub columns: usize,
     pub interval: f64,
     pub at: f64,
-    pub color: u32,
+    pub rocket: Rocket,
     pub face: Option<Face>,
 }
 
@@ -63,7 +64,7 @@ pub fn places(users: impl IntoIterator<Item = i32>, seed: u32) -> Vec<Place> {
                 columns,
                 interval: every.min(LONGEST_WAVE),
                 at: FROM + wave as f64 * every + turn as f64 * (every / 10.0).min(0.043),
-                color: if (wave + lane) % 2 == 1 { 0x51_FFC0 } else { 0xFF_CB36 },
+                rocket: Rocket::turn(lane + wave * 3),
                 face: None,
             });
         }

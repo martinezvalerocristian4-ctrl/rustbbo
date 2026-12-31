@@ -393,6 +393,19 @@ These windows open in the centre the first time instead of at a fixed place:
   the way up or down.
 - **Code**: `game_room::framing`, `game_room::camera`.
 
+### The fireworks of the end of the year have whole pixels
+
+- **Here**: in a window larger than 1280 x 800, every pixel of the fireworks is drawn as 2 x 2, or the whole number that is
+  nearest to the size of the window.
+- **Reference**: it draws the show at 1280 x 800 at most and stretches it, so its pixels are blurred.
+- **Code**: `game_room::year_show::stage`.
+
+### A zoomed out room is as smooth with lights as without them
+
+- **Here**: at the farthest zoom the whole room is drawn at its size and reduced, whatever furni it has.
+- **Reference**: one furni that gives light turns that off for the room, and only the avatars are still reduced well.
+- **Code**: `scene::painter`, `render::zoom_proxy`.
+
 ### The camera belongs to the player once they move it
 
 - **Here**: after dragging or zooming, nothing moves the room by itself. Until then the room is framed again when what is
@@ -970,6 +983,14 @@ The reference has no plugins, so everything about them is ours (`docs/plugins.md
   client are as in the reference.
 - **Reference**: it has no plugins.
 - **Code**: `client_plugins::window::{boxed, bars, paints, styled}`, `ui::paintwork`, `ui::scrollbar`.
+
+### A plugin moves what hangs on a wall by its numbers
+
+- **Here**: `furni.spot()` says where a furni is, on the floor or on a wall, and `furni.move_to(spot)` moves it. One of the wall goes to
+  the tile, the side and the pixels the plugin says, also where the pointer would not leave it: the hotel decides whether it stays.
+  It needs the same rights as moving it by hand and sends the same message, `MoveWallItem`.
+- **Reference**: what hangs is only moved with the pointer, inside of the walls that are seen.
+- **Code**: `plugins::room::spot`, `client_plugins::desk::room`, `game_furni::actions::move_on_wall`.
 
 ### A plugin delivers a message as if it came from the hotel
 

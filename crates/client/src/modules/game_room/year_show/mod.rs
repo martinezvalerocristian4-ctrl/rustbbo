@@ -8,6 +8,7 @@ mod lights;
 mod monument;
 mod notice;
 mod portraits;
+mod rockets;
 mod shapes;
 mod show;
 mod sky;
@@ -29,6 +30,7 @@ use self::crowd::Place;
 use self::heart_sign::HeartSign;
 use self::lights::Lights;
 use self::portraits::Portraits;
+use self::rockets::Rockets;
 use self::show::{Scene, Show};
 use self::stage::{Found, Frame as Sight, holds_a_heart};
 use self::stops::{ANNOUNCED, LASTS, Stop, named, next, room_of, running};
@@ -49,6 +51,7 @@ struct Running {
     seed: u32,
     places: Vec<Place>,
     portraits: Portraits,
+    rockets: Rockets,
     sign: Option<HeartSign>,
     has_offered: bool,
     seconds: f64,
@@ -92,6 +95,7 @@ impl Running {
             seed,
             places: Vec::new(),
             portraits: Portraits::default(),
+            rockets: Rockets::default(),
             sign: None,
             has_offered: false,
             seconds: 0.0,
@@ -266,6 +270,7 @@ impl Module<Client> for YearShow {
         running.show.draw(self.ms / 1000.0, &scene, &mut self.marks);
         let total = LASTS as f64;
         let shown = brush::ease(self.ms, 0.0, 950.0) * (1.0 - brush::ease(self.ms, total - 420.0, total));
+        running.rockets.draw(state, &self.marks, &sight, (Sight::sky_shown(self.ms), shown), frame);
         if let Some(lights) = Lights::of(&mut state.assets, state.screen.white) {
             lights.draw(&self.marks, (sight.left, sight.top), sight.unit, shown, &mut frame.overlay);
         }

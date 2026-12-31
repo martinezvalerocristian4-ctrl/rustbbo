@@ -3,6 +3,7 @@ use std::sync::{Arc, RwLock};
 use ahash::{AHashMap, AHashSet};
 use bytes::Bytes;
 use crossbeam_channel::{Receiver, unbounded};
+use platform::clock::{Duration, Instant};
 use platform::http::Client;
 pub use platform::http::RequestError;
 use platform::task::{self, Portable};
@@ -10,7 +11,13 @@ use platform::task::{self, Portable};
 use crate::cache::{ResponseCache, keep_for};
 use crate::hab::HabArchive;
 
-const RETRIES: usize = 2;
+const RETRIES: u32 = 5;
+const FIRST_PAUSE: Duration = Duration::from_millis(100);
+const MOST_DOUBLED: u32 = 4;
+
+fn pause(tries: u32) -> Duration {
+    FIRST_PAUSE * (1 << tries.min(MOST_DOUBLED))
+}
 
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{url}: {reason}")]
@@ -69,6 +76,10 @@ impl Http {
         self.fetch(url, Freshness::Kept).await
     }
 
+    pub async fn get_patiently(&self, url: &str) -> Result<Bytes, FetchError> {
+        attempt(pause, async || self.get(url).await).await
+    }
+
     pub async fn get_fresh(&self, url: &str) -> Result<Bytes, FetchError> {
         self.fetch(url, Freshness::Live).await
     }
@@ -111,12 +122,16 @@ impl Http {
     }
 }
 
-async fn attempt<T>(retries: usize, mut request: impl AsyncFnMut() -> Result<T, FetchError>) -> Result<T, FetchError> {
+async fn attempt<T>(
+    pause: impl Fn(u32) -> Duration,
+    mut request: impl AsyncFnMut() -> Result<T, FetchError>,
+) -> Result<T, FetchError> {
     let mut result = request().await;
-    for _ in 0..retries {
+    for tries in 0..RETRIES {
         if !result.as_ref().is_err_and(|error| error.passing) {
             break;
         }
+        task::sleep(pause(tries)).await;
         result = request().await;
     }
     result
@@ -139,6 +154,7 @@ struct Job<T> {
     key: String,
     url: String,
     decode: Decode<T>,
+    tries: u32,
 }
 
 pub struct Fetcher<T> {
@@ -150,12 +166,26 @@ pub struct Fetcher<T> {
 impl<T: Portable + 'static> Fetcher<T> {
     pub fn new(http: Http, workers: usize) -> Self {
         let (jobs, waiting) = async_channel::unbounded::<Job<T>>();
+        let (failed, resting) = async_channel::unbounded::<(Instant, Job<T>)>();
         let (sender, done) = unbounded();
+        let again = jobs.downgrade();
+        task::spawn("fetch-again", async move || {
+            while let Ok((due, job)) = resting.recv().await {
+                task::sleep(due.saturating_duration_since(Instant::now())).await;
+                if again.upgrade().is_none_or(|jobs| jobs.try_send(job).is_err()) {
+                    break;
+                }
+            }
+        });
         for i in 0..workers.max(1) {
-            let (waiting, sender, http) = (waiting.clone(), sender.clone(), http.clone());
+            let (waiting, failed, sender, http) = (waiting.clone(), failed.clone(), sender.clone(), http.clone());
             task::spawn(&format!("fetch-{i}"), async move || {
-                while let Ok(Job { key, url, decode }) = waiting.recv().await {
-                    let fetched = attempt(RETRIES, async || http.get(&url).await).await;
+                while let Ok(Job { key, url, decode, tries }) = waiting.recv().await {
+                    let fetched = http.get(&url).await;
+                    if tries < RETRIES && fetched.as_ref().is_err_and(|error| error.passing) {
+                        let _ = failed.try_send((Instant::now() + pause(tries), Job { key, url, decode, tries: tries + 1 }));
+                        continue;
+                    }
                     let result = fetched.and_then(|bytes| decode(bytes).map_err(|reason| FetchError::lasting(&url, reason)));
                     if sender.send(Done { key, result }).is_err() {
                         break;
@@ -171,7 +201,7 @@ impl<T: Portable + 'static> Fetcher<T> {
         if !self.inflight.insert(key.to_string()) {
             return false;
         }
-        self.jobs.try_send(Job { key: key.to_string(), url: url.to_string(), decode }).is_ok()
+        self.jobs.try_send(Job { key: key.to_string(), url: url.to_string(), decode, tries: 0 }).is_ok()
     }
 
     pub fn is_pending(&self, key: &str) -> bool {
@@ -187,11 +217,14 @@ impl<T: Portable + 'static> Fetcher<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+
     use super::*;
 
     fn attempts(fails: usize, error: RequestError) -> (bool, usize) {
         let mut calls = 0;
-        let result = task::block_on(attempt(RETRIES, async || {
+        let result = task::block_on(attempt(|_| Duration::ZERO, async || {
             calls += 1;
             if calls > fails { Ok(()) } else { Err(FetchError::request("https://site.test/a", &error)) }
         }));
@@ -199,12 +232,37 @@ mod tests {
     }
 
     #[test]
-    fn a_passing_failure_is_repeated_twice() {
+    fn a_passing_failure_is_repeated_five_times() {
         for error in [RequestError::Transport("timeout".into()), RequestError::Status(503)] {
             assert_eq!(attempts(0, error.clone()), (true, 1));
-            assert_eq!(attempts(2, error.clone()), (true, 3));
-            assert_eq!(attempts(5, error), (false, 3));
+            assert_eq!(attempts(5, error.clone()), (true, 6));
+            assert_eq!(attempts(9, error), (false, 6));
         }
+        assert_eq!([0, 1, 4, 9].map(|tries| pause(tries).as_millis()), [100, 200, 1600, 1600]);
+    }
+
+    #[test]
+    fn a_file_that_fails_rests_while_the_others_arrive() {
+        let server = TcpListener::bind("127.0.0.1:0").expect("a free port");
+        let site = format!("http://{}", server.local_addr().expect("an address"));
+        std::thread::spawn(move || {
+            let mut failures = 0;
+            for stream in server.incoming().flatten() {
+                let mut line = String::new();
+                let _ = BufReader::new(&stream).read_line(&mut line);
+                let is_failing = line.contains("/late") && failures < 2;
+                failures += usize::from(is_failing);
+                let status = if is_failing { "503 Busy" } else { "200 OK" };
+                let _ = write!(&stream, "HTTP/1.1 {status}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+            }
+        });
+        let mut fetcher = Fetcher::new(Http::new(None), 1);
+        for name in ["late", "soon"] {
+            fetcher.request(name, &format!("{site}/{name}"), |bytes| Ok(bytes.len()));
+        }
+        let arrived: Vec<_> = (0..2).map(|_| fetcher.done.recv_timeout(Duration::from_secs(20)).expect("both arrive")).collect();
+        assert_eq!([&*arrived[0].key, &*arrived[1].key], ["soon", "late"]);
+        assert!(arrived.iter().all(|done| done.result.as_ref().is_ok_and(|size| *size == 2)));
     }
 
     #[test]
