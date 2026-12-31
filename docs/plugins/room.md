@@ -348,6 +348,18 @@ What you ask for arrives a moment later, at the event `wired_values`, and only w
 To put things one over another, `Room.floor_height(tile)` is the height of the floor and `furni.class.shape()` how much each kind
 raises what is on it, and where it can look.
 
+`Furniture.classes(FurniKind::Clothing)` gives every class of a kind, such as the clothes or the trophies of the hotel, and
+`class.details()` its description, its line, its category and the garments it gives. For many, ask for all of them at once:
+
+```rust
+let clothes = Furniture.classes(FurniKind::Clothing);
+let codes: Vec<String> = clothes.iter().map(|class| class.code.clone()).collect();
+for (class, details) in clothes.iter().zip(Furniture.details(&codes)) {
+    let Some(details) = details else { continue };
+    log!("{} gives {} garments", class.name, details.garments.len());
+}
+```
+
 ## Drawing over the room
 
 ```rust

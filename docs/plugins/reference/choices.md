@@ -4,7 +4,7 @@ This page is written from the code. Do not change it by hand.
 
 Every enum. All of them have `ALL`, a list with every choice, and `name()` and `description()`. They can be settings, and `ui.choice` and `ui.radio` show them.
 
-[Again](#again) · [AlertSource](#alertsource) · [BanTime](#bantime) · [Belongings](#belongings) · [Bubble](#bubble) · [ClientSetting](#clientsetting) · [Club](#club) · [Corner](#corner) · [Currency](#currency) · [Cursor](#cursor) · [Dance](#dance) · [Direction](#direction) · [Door](#door) · [Expression](#expression) · [FloorChange](#floorchange) · [Gender](#gender) · [GroupDoor](#groupdoor) · [GroupRole](#grouprole) · [Holder](#holder) · [HotelName](#hotelname) · [Key](#key) · [LookIn](#lookin) · [LookPart](#lookpart) · [MarketOrder](#marketorder) · [Menu](#menu) · [Modifier](#modifier) · [NameTag](#nametag) · [NotificationKind](#notificationkind) · [Page](#page) · [Panel](#panel) · [PetOrder](#petorder) · [Pose](#pose) · [Posture](#posture) · [PrizeSource](#prizesource) · [Relationship](#relationship) · [RoomList](#roomlist) · [RoomPart](#roompart) · [RoomRights](#roomrights) · [RoomShow](#roomshow) · [SaleState](#salestate) · [ScreenPart](#screenpart) · [Sign](#sign) · [SnowWarStage](#snowwarstage) · [Sound](#sound) · [Speaker](#speaker) · [TaskState](#taskstate) · [TextPlace](#textplace) · [Trading](#trading) · [Voice](#voice) · [Volume](#volume) · [Vote](#vote) · [WallSide](#wallside) · [Weekday](#weekday) · [WhoCan](#whocan) · [WordLook](#wordlook) · [Zoom](#zoom)
+[Again](#again) · [AlertSource](#alertsource) · [BanTime](#bantime) · [Belongings](#belongings) · [Bubble](#bubble) · [ClientSetting](#clientsetting) · [Club](#club) · [Corner](#corner) · [Currency](#currency) · [Cursor](#cursor) · [Dance](#dance) · [Direction](#direction) · [Door](#door) · [Expression](#expression) · [FloorChange](#floorchange) · [FurniKind](#furnikind) · [Gender](#gender) · [GroupDoor](#groupdoor) · [GroupRole](#grouprole) · [Holder](#holder) · [HotelName](#hotelname) · [Key](#key) · [LookIn](#lookin) · [LookPart](#lookpart) · [MarketOrder](#marketorder) · [Menu](#menu) · [Modifier](#modifier) · [NameTag](#nametag) · [NotificationKind](#notificationkind) · [Page](#page) · [Panel](#panel) · [PetOrder](#petorder) · [Pose](#pose) · [Posture](#posture) · [PrizeSource](#prizesource) · [Relationship](#relationship) · [RoomList](#roomlist) · [RoomPart](#roompart) · [RoomRights](#roomrights) · [RoomShow](#roomshow) · [SaleState](#salestate) · [ScreenPart](#screenpart) · [Sign](#sign) · [SnowWarStage](#snowwarstage) · [Sound](#sound) · [Speaker](#speaker) · [TaskState](#taskstate) · [TextPlace](#textplace) · [Trading](#trading) · [Voice](#voice) · [Volume](#volume) · [Vote](#vote) · [WallSide](#wallside) · [Weekday](#weekday) · [WhoCan](#whocan) · [WordLook](#wordlook) · [Zoom](#zoom)
 
 ## Again
 
@@ -307,6 +307,36 @@ Why what is drawn in the editor of the floor changed.
 | `FloorChange::Loaded` | It came from the room: the editor opened, or went back to the floor of the room. |
 | `FloorChange::Drawn` | The player drew something, and has let go of the button of the mouse. |
 | `FloorChange::ByPlugin` | A plugin changed it with `FloorEditor.set_plan(…)`. |
+
+## FurniKind
+
+What a furni is for: `Furniture.classes(FurniKind::Clothing)` gives every class of one. The furni that only decorate have none.
+
+| Choice | What it is |
+|---|---|
+| `FurniKind::Clothing` | It gives clothes when it is used. |
+| `FurniKind::Trophy` | It has an inscription. |
+| `FurniKind::Wallpaper` | The paper of the walls of a room. |
+| `FurniKind::FloorPattern` | What the floor of a room looks like. |
+| `FurniKind::Landscape` | What is seen through the windows. |
+| `FurniKind::StickyNote` | A note to write on. |
+| `FurniKind::SoundSet` | Sounds for a Trax machine. |
+| `FurniKind::Song` | The disk of a song. |
+| `FurniKind::Present` | The box of a gift. |
+| `FurniKind::RecyclerBox` | The box that the recycler gives. |
+| `FurniKind::Credits` | It can be changed for credits. |
+| `FurniKind::PetDye` | It dyes a pet. |
+| `FurniKind::PetHair` | The hair or the tail of a pet. |
+| `FurniKind::PetHairDye` | It dyes the hair of a pet. |
+| `FurniKind::PetSaddle` | The saddle of a pet. |
+| `FurniKind::Group` | It has the colours or the badge of a group. |
+| `FurniKind::Game` | Of the games that are played in a room. |
+| `FurniKind::PlantSeed` | The seed of a monster plant. |
+| `FurniKind::PlantRevival` | It brings a dead monster plant back. |
+| `FurniKind::PlantRebreed` | It lets a monster plant breed again. |
+| `FurniKind::PlantFertilizer` | It makes a monster plant grow faster. |
+| `FurniKind::FurniChest` | It keeps furni for the wired. |
+| `FurniKind::CoinChest` | It keeps coins for the wired. |
 
 ## Gender
 

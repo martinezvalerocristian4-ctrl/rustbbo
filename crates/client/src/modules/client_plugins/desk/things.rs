@@ -15,7 +15,7 @@ use crate::modules::game_room::picked_at;
 pub const EIGHTH: i32 = 45;
 const MOST_FOUND: usize = 100;
 const NO_COLOR: usize = 0;
-const POSTER: &str = "poster";
+pub const POSTER: &str = "poster";
 
 pub fn class_of(kind: &FurniType, on_wall: bool) -> FurniClass {
     let colors = match usize::from(color_index(&kind.classname)) {

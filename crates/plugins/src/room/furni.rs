@@ -107,6 +107,71 @@ pub struct FurniClass {
     pub colors: Vec<Color>,
 }
 
+choices! {
+    /// What a furni is for: `Furniture.classes(FurniKind::Clothing)` gives every class of one. The furni that only decorate have none.
+    FurniKind {
+        /// It gives clothes when it is used.
+        Clothing,
+        /// It has an inscription.
+        Trophy,
+        /// The paper of the walls of a room.
+        Wallpaper,
+        /// What the floor of a room looks like.
+        FloorPattern,
+        /// What is seen through the windows.
+        Landscape,
+        /// A note to write on.
+        StickyNote,
+        /// Sounds for a Trax machine.
+        SoundSet,
+        /// The disk of a song.
+        Song,
+        /// The box of a gift.
+        Present,
+        /// The box that the recycler gives.
+        RecyclerBox,
+        /// It can be changed for credits.
+        Credits,
+        /// It dyes a pet.
+        PetDye,
+        /// The hair or the tail of a pet.
+        PetHair,
+        /// It dyes the hair of a pet.
+        PetHairDye,
+        /// The saddle of a pet.
+        PetSaddle,
+        /// It has the colours or the badge of a group.
+        Group,
+        /// Of the games that are played in a room.
+        Game,
+        /// The seed of a monster plant.
+        PlantSeed,
+        /// It brings a dead monster plant back.
+        PlantRevival,
+        /// It lets a monster plant breed again.
+        PlantRebreed,
+        /// It makes a monster plant grow faster.
+        PlantFertilizer,
+        /// It keeps furni for the wired.
+        FurniChest,
+        /// It keeps coins for the wired.
+        CoinChest,
+    }
+}
+
+/// What the hotel says of a class of furni, apart from what every `FurniClass` has.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct FurniDetails {
+    /// Its description in this hotel. It is empty in the hotels that do not show them.
+    pub description: String,
+    /// The line of furni it belongs to, or nothing.
+    pub line: String,
+    /// The category the hotel gives it, such as `chair` or `lighting`. It is the same in every hotel.
+    pub category: String,
+    /// The numbers of the garments it gives, of any part and gender. Only those of `FurniKind::Clothing` have them.
+    pub garments: Vec<u32>,
+}
+
 /// How a kind of furni is.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct FurniShape {
@@ -167,6 +232,12 @@ impl FurniClass {
     /// How high it is and where it can look. Nothing when it is not a kind of the hotel.
     pub fn shape(&self) -> Option<FurniShape> {
         Furniture.shape(&self.code)
+    }
+
+    /// Its description, its line, its category and the garments it gives. Nothing when it is not a kind of the hotel. For many,
+    /// `Furniture.details(…)` asks for all of them at once.
+    pub fn details(&self) -> Option<FurniDetails> {
+        Furniture.details(std::slice::from_ref(&self.code)).pop().flatten()
     }
 
     /// The states it has pictures for, from the first to the last. It is empty until the client has its pictures.

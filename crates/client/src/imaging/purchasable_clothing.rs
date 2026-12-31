@@ -17,10 +17,12 @@ fn fits(set: SetGender, gender: &str) -> bool {
     }
 }
 
+pub fn set_ids(params: &str) -> impl Iterator<Item = u32> {
+    params.split(',').filter_map(leading_int)
+}
+
 pub fn wearable_sets(params: &str, figures: &FigureData, gender: &str) -> Vec<(PartKind, u32)> {
-    params
-        .split(',')
-        .filter_map(leading_int)
+    set_ids(params)
         .filter_map(|id| figures.find_set(id).filter(|(_, set)| fits(set.gender, gender)).map(|(kind, _)| (kind, id)))
         .collect()
 }

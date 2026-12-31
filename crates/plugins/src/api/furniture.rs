@@ -1,6 +1,6 @@
 use crate::color::Color;
 use crate::objects::Tile;
-use crate::room::{CarriedSpot, Direction, Furni, FurniClass, FurniId, FurniLook, FurniShape, FurniSpot, Photo, WallSpot};
+use crate::room::{CarriedSpot, Direction, Furni, FurniClass, FurniDetails, FurniId, FurniKind, FurniLook, FurniShape, FurniSpot, Photo, WallSpot};
 
 /// The furni of the room.
 #[plugin_macros::calls(Furniture)]
@@ -107,4 +107,11 @@ pub trait FurnitureHost {
     #[doc(hidden)]
     #[needs(Furni)]
     fn move_on_wall(&mut self, id: FurniId, spot: WallSpot);
+
+    /// Every class of a kind of furni, such as all the clothes or all the trophies of the hotel.
+    fn classes(&mut self, kind: FurniKind) -> Vec<FurniClass>;
+
+    /// What the hotel says of several classes, by their code and in the same order. `class.details()` does the same with one. Each
+    /// call looks through every furni of the hotel, so for many it is much faster to ask for all of them at once.
+    fn details(&mut self, codes: &[String]) -> Vec<Option<FurniDetails>>;
 }
