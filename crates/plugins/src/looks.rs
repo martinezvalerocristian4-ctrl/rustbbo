@@ -121,6 +121,19 @@ pub struct GarmentColor {
     pub needs_club: bool,
 }
 
+/// A furni that gives clothes when it is used.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClothingFurni {
+    /// Its code, which is the same in every hotel.
+    pub code: String,
+    /// Its name in this hotel.
+    pub name: String,
+    /// The line of furni it belongs to, or nothing.
+    pub line: String,
+    /// The numbers of the garments it gives, of any part and gender.
+    pub garments: Vec<u32>,
+}
+
 /// How an avatar looks.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Look {

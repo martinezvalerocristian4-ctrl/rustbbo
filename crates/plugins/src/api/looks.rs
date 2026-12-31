@@ -1,4 +1,4 @@
-use crate::objects::{GarmentChoice, GarmentColor, Gender, Look, LookPart};
+use crate::objects::{ClothingFurni, GarmentChoice, GarmentColor, Gender, Look, LookPart};
 
 /// The clothes and the wardrobe.
 #[plugin_macros::calls(Looks)]
@@ -33,4 +33,7 @@ pub trait LooksHost {
     /// Asks the hotel for the looks that are worn the most now. They arrive later at the event `featured_looks`.
     #[while_drawing]
     fn ask_featured(&mut self);
+
+    /// Every furni that gives clothes, with the garments of each one. It says from where a garment with `is_sold` comes.
+    fn clothing_furni(&mut self) -> Vec<ClothingFurni>;
 }

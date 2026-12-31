@@ -4,7 +4,7 @@ Everything the API has. These pages are written from the code, so they are never
 
 | Page | What it has |
 |---|---|
-| [Calls](reference/calls.md) | 339 calls in 41 areas: what you can ask of the client |
+| [Calls](reference/calls.md) | 340 calls in 41 areas: what you can ask of the client |
 | [Events](reference/events.md) | 129 events: what you can listen to, change and stop |
 | [Places and attributes](reference/places.md) | where a method appears and what goes over a struct or a field |
 | [Windows and drawings](reference/interface.md) | the controls of a window and what is drawn over the room |

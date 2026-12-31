@@ -251,6 +251,7 @@ The clothes and the wardrobe.
 | `Looks.ask_collectibles()` | Asks the hotel for your collectible looks, the ones that are worn whole. They arrive later at the event `collectible_looks`. | [look](permissions.md#look) |
 | `Looks.wear_collectible(id: impl ToString)` | Wears one of your collectible looks, by its `id`. | [look](permissions.md#look) |
 | `Looks.ask_featured()` | Asks the hotel for the looks that are worn the most now. They arrive later at the event `featured_looks`. |  |
+| `Looks.clothing_furni() -> Vec<ClothingFurni>` | Every furni that gives clothes, with the garments of each one. It says from where a garment with `is_sold` comes. |  |
 
 ## Market
 
