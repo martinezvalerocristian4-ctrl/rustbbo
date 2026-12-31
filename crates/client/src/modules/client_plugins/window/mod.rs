@@ -18,6 +18,7 @@ mod markup;
 mod measures;
 mod names;
 mod notes;
+mod pace;
 mod page;
 mod paints;
 mod palette;
@@ -38,6 +39,7 @@ mod tables;
 mod tabs;
 mod tidy;
 
+use platform::clock::Instant;
 use plugins::actions::{Argument, Panel as Side, Place};
 use plugins::keys::Shortcut;
 use plugins::ui::{Change, Touch, Widget};
@@ -53,6 +55,7 @@ use self::folding::Folding;
 use self::letters::Ground;
 pub use self::markup::FRAME;
 use self::names::Name;
+use self::pace::Pace;
 pub use self::pictures::{Painter, Subject, avatar_size};
 use self::popover::{Anchor, Bar, Popover};
 pub use self::question::{Answer, Asker, Purpose, Writes};
@@ -124,6 +127,8 @@ pub struct PluginWindow {
     pub is_hidden: bool,
     title: String,
     size: (i32, i32),
+    least: (i32, i32),
+    pace: Pace,
     is_resizable: bool,
     screen: (i32, i32),
     board: Board,
@@ -166,6 +171,10 @@ fn room(ctx: &Ctx) -> (i32, i32) {
     (width - 2, (height - SCREEN_MARGIN).max(LEAST_ROOM + FRAME_HEIGHT))
 }
 
+fn limited((width, height): (i32, i32), least: (i32, i32), room: (i32, i32)) -> (i32, i32) {
+    (width.max(least.0.min(room.0)), height.max(least.1.min(room.1)))
+}
+
 impl PluginWindow {
     pub fn open(ctx: &mut Ctx, plugin: &Running, action: usize, widgets: Vec<Widget>, at: Option<Rect>) -> Option<Self> {
         Self::shaped(ctx, plugin.cover(), (action, shape(plugin, action)?), widgets, at)
@@ -180,6 +189,8 @@ impl PluginWindow {
             is_hidden: false,
             title,
             size,
+            least: LEAST,
+            pace: Pace::default(),
             is_resizable,
             screen: ctx.state.screen.size(),
             board: Board::new(),
@@ -199,10 +210,11 @@ impl PluginWindow {
 
     pub fn shaped(ctx: &mut Ctx, plugin: &Cover, (action, shape): (usize, Shape), widgets: Vec<Widget>, at: Option<Rect>) -> Option<Self> {
         let Shape { title, mut size, is_resizable } = shape;
+        let least = (size.0.max(LEAST.0), size.1.max(LEAST.1));
         if let Some(at) = at.filter(|_| is_resizable) {
-            size = (at.w.max(LEAST.0), at.h.max(LEAST.1));
+            size = limited((at.w, at.h), least, room(ctx));
         }
-        let mut window = Self::blank(ctx, plugin, action, Shape { title, size, is_resizable });
+        let mut window = Self { least, ..Self::blank(ctx, plugin, action, Shape { title, size, is_resizable }) };
         window.board.show(ctx, plugin, widgets);
         let mut root = window.compose(ctx, plugin)?;
         window.board.measure(ctx, &root, window.ground());
@@ -374,6 +386,15 @@ impl PluginWindow {
     }
 
     fn compose(&self, ctx: &mut Ctx, plugin: &Cover) -> Option<ui::layout::Node> {
+        let mut root = self.composed(ctx, plugin)?;
+        if self.is_resizable && self.home.is_none() {
+            let least = limited((0, 0), self.least, room(ctx));
+            (root.width_limits.0, root.height_limits.0) = least;
+        }
+        Some(root)
+    }
+
+    fn composed(&self, ctx: &mut Ctx, plugin: &Cover) -> Option<ui::layout::Node> {
         match self.home {
             Some(Home::Side) => return self.board.card(ctx, plugin, &self.title, CARD_WIDTH),
             Some(Home::Stand(_)) => return self.board.inlay(ctx, plugin, &self.title, INLAY_WIDTH),
@@ -656,8 +677,13 @@ impl PluginWindow {
         }
         if let Some((width, height)) = self.frame.window.take_resize() {
             let before = if self.size.1 > 0 { self.size.1 } else { self.frame.window.root.rect.h - height };
-            self.size = ((self.size.0 + width).max(LEAST.0), (before + height).max(LEAST.1));
+            self.size = limited((self.size.0 + width, before + height), self.least, room(ctx));
+            self.pace.ask();
+        }
+        let now = Instant::now();
+        if self.pace.is_time(now, ctx.state.ui.down) {
             self.rebuild(ctx, plugin);
+            self.pace.took(now, now.elapsed());
         }
         let anchor = self.anchor();
         let turns_field = self.board.turns_field(ctx);
@@ -709,5 +735,17 @@ impl PluginWindow {
             false => (middle.max(0), if over < 0 { below } else { over }),
         };
         WindowPainter::new(&boot.content.ui, &mut state.assets, &mut state.text, &mut frame.overlay).passive(above, &mut state.ui);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_is_never_smaller_than_it_opens_unless_the_screen_is() {
+        assert_eq!(limited((100, 100), (520, 690), (1_900, 1_000)), (520, 690));
+        assert_eq!(limited((800, 900), (520, 690), (1_900, 1_000)), (800, 900));
+        assert_eq!(limited((100, 100), (520, 690), (1_022, 540)), (520, 540));
     }
 }

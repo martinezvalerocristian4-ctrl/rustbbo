@@ -259,7 +259,7 @@ A window that has no other place, because another method opens it, is not in the
 with nothing to show.
 
 The window is as high as what it has. `height = 400` gives it a fixed height and `resizable = true` lets the player
-change its size. The client remembers where the player left it.
+change its size, never below the `width` and the `height` you write. The client remembers where the player left it.
 
 [Windows](windows.md) tells what can go inside.
 
