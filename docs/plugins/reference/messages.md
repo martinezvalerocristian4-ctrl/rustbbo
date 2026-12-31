@@ -11,7 +11,7 @@ A message that arrives from the hotel.
 | Method | What it does | Permission |
 |---|---|---|
 | `is_fixed() -> bool` | Whether a plugin can only see it or stop it: prices and trades are always shown as the hotel says them. |  |
-| `inject(fields: impl Write)` | Delivers a local incoming message to the client: `Incoming::WiredClickSettings.inject((1, 0))`. | [packets](permissions.md#packets) |
+| `simulate(fields: impl Write)` | Delivers a local incoming message to the client: `Incoming::WiredClickSettings.simulate((1, 0))`. | [packets](permissions.md#packets) |
 | `block()` | The client stops hearing it while the plugin runs. | [packets](permissions.md#packets) |
 | `unblock()` | The client hears it again. | [packets](permissions.md#packets) |
 

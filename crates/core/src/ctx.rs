@@ -46,7 +46,7 @@ pub enum Request {
     Reload(&'static str),
 }
 
-pub struct Injection<H: Host> {
+pub struct Simulation<H: Host> {
     pub name: &'static str,
     pub body: Vec<u8>,
     pub sender: H::Sender,
@@ -55,7 +55,7 @@ pub struct Injection<H: Host> {
 pub struct Bus<H: Host> {
     pub(crate) events: Vec<H::Event>,
     pub(crate) requests: Vec<Request>,
-    pub(crate) injections: Vec<Injection<H>>,
+    pub(crate) simulations: Vec<Simulation<H>>,
     pub outbox: Outbox,
     pub time: f64,
     pub guarded: bool,
@@ -63,7 +63,7 @@ pub struct Bus<H: Host> {
 
 impl<H: Host> Default for Bus<H> {
     fn default() -> Self {
-        Self { events: Vec::new(), requests: Vec::new(), injections: Vec::new(), outbox: Outbox::default(), time: 0.0, guarded: false }
+        Self { events: Vec::new(), requests: Vec::new(), simulations: Vec::new(), outbox: Outbox::default(), time: 0.0, guarded: false }
     }
 }
 
@@ -71,7 +71,7 @@ impl<H: Host> Default for Bus<H> {
 pub struct Mark {
     events: usize,
     messages: usize,
-    injections: usize,
+    simulations: usize,
 }
 
 impl<H: Host> Bus<H> {
@@ -80,20 +80,20 @@ impl<H: Host> Bus<H> {
     }
 
     pub fn mark(&self) -> Mark {
-        Mark { events: self.events.len(), messages: self.outbox.messages.len(), injections: self.injections.len() }
+        Mark { events: self.events.len(), messages: self.outbox.messages.len(), simulations: self.simulations.len() }
     }
 
     pub fn messages_since(&self, mark: Mark) -> usize {
         self.outbox.messages.len().saturating_sub(mark.messages)
     }
 
-    pub fn injections_since(&self, mark: Mark) -> &[Injection<H>] {
-        self.injections.get(mark.injections..).unwrap_or_default()
+    pub fn simulations_since(&self, mark: Mark) -> &[Simulation<H>] {
+        self.simulations.get(mark.simulations..).unwrap_or_default()
     }
 
     pub fn bytes_since(&self, mark: Mark) -> usize {
         let outgoing = self.outbox.messages.iter().skip(mark.messages).map(|(_, range)| range.len()).sum::<usize>();
-        let incoming = self.injections_since(mark).iter().map(|injection| injection.body.len()).sum::<usize>();
+        let incoming = self.simulations_since(mark).iter().map(|simulation| simulation.body.len()).sum::<usize>();
         outgoing + incoming
     }
 
@@ -104,7 +104,7 @@ impl<H: Host> Bus<H> {
     pub fn rewind(&mut self, mark: Mark) {
         self.events.truncate(mark.events);
         self.outbox.truncate(mark.messages);
-        self.injections.truncate(mark.injections);
+        self.simulations.truncate(mark.simulations);
     }
 }
 
@@ -121,8 +121,8 @@ impl<H: Host> Ctx<'_, H> {
     pub fn post<M: proto::messages::Outgoing>(&mut self, message: &M) {
         self.bus.outbox.send(M::NAME, |w| message.write(w));
     }
-    pub fn inject(&mut self, name: &'static str, body: &[u8], sender: H::Sender) {
-        self.bus.injections.push(Injection { name, body: body.to_vec(), sender });
+    pub fn simulate(&mut self, name: &'static str, body: &[u8], sender: H::Sender) {
+        self.bus.simulations.push(Simulation { name, body: body.to_vec(), sender });
     }
     pub fn emit(&mut self, event: H::Event) {
         self.bus.events.push(event);

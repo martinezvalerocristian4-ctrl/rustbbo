@@ -4,7 +4,7 @@ pub mod ctx;
 pub mod manager;
 pub mod module;
 
-pub use ctx::{Bus, Ctx, Injection, Mark, Outbox, Request};
+pub use ctx::{Bus, Ctx, Mark, Outbox, Request, Simulation};
 pub use manager::{Cost, FRAME_HEADER, ModuleError, Modules};
 pub use module::{Host, Manifest, Module, ModuleDef, View};
 
@@ -101,14 +101,14 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Injector;
-    impl ModuleDef<App> for Injector {
-        const MANIFEST: Manifest = Manifest::new("injector").deps(&["room"]);
+    struct Simulator;
+    impl ModuleDef<App> for Simulator {
+        const MANIFEST: Manifest = Manifest::new("simulator").deps(&["room"]);
     }
-    impl Module<App> for Injector {
+    impl Module<App> for Simulator {
         fn event(&mut self, ctx: &mut Ctx<App>, event: &Event) {
             if *event == Event::Users(1) {
-                ctx.inject("Users", &2i32.to_be_bytes(), "lamp");
+                ctx.simulate("Users", &2i32.to_be_bytes(), "lamp");
             }
         }
     }
@@ -130,7 +130,7 @@ mod tests {
         fn admits_packet(&mut self, ctx: &mut Ctx<App>, name: &str, body: &mut Cow<[u8]>) -> bool {
             if name == "Users" && body.as_ref() == 10i32.to_be_bytes() {
                 ctx.state.packet_guards += 1;
-                ctx.inject("Users", body.as_ref(), "guard");
+                ctx.simulate("Users", body.as_ref(), "guard");
                 return false;
             }
             if body.as_ref() == 7i32.to_be_bytes() {
@@ -172,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn a_packet_injected_by_a_guard_goes_straight_to_client_modules() {
+    fn a_packet_simulated_by_a_guard_goes_straight_to_client_modules() {
         let (mut modules, mut state) = (Modules::<App>::new(), State::default());
         modules.register::<Base>().register::<Room>().register::<Guard>();
         modules.load(&mut state, "room").unwrap();
@@ -195,12 +195,12 @@ mod tests {
         bus.outbox.send("Shout", |w| {
             w.int(2);
         });
-        bus.injections.push(crate::ctx::Injection { name: "Users", body: vec![1, 2], sender: "lamp" });
-        assert_eq!((bus.messages_since(mark), bus.injections_since(mark).len(), bus.events_since(mark).len()), (1, 1, 1));
+        bus.simulations.push(crate::ctx::Simulation { name: "Users", body: vec![1, 2], sender: "lamp" });
+        assert_eq!((bus.messages_since(mark), bus.simulations_since(mark).len(), bus.events_since(mark).len()), (1, 1, 1));
         assert_eq!(bus.bytes_since(mark), 12);
         bus.rewind(mark);
         bus.rewind(mark);
-        assert_eq!((bus.messages_since(mark), bus.injections_since(mark).len(), bus.events_since(mark).len()), (0, 0, 0));
+        assert_eq!((bus.messages_since(mark), bus.simulations_since(mark).len(), bus.events_since(mark).len()), (0, 0, 0));
         assert_eq!(bus.bytes_since(mark), 0);
         let mut sent = Vec::new();
         bus.outbox.drain(|name, frame| sent.push((name, frame[FRAME_HEADER..].to_vec())));
@@ -208,16 +208,16 @@ mod tests {
     }
 
     #[test]
-    fn injected_packets_are_dispatched_locally_and_counted_for_rewind() {
+    fn simulated_packets_are_dispatched_locally_and_counted_for_rewind() {
         let (mut modules, mut state) = (Modules::<App>::new(), State::default());
-        modules.register::<Base>().register::<Room>().register::<Chat>().register::<Injector>();
-        modules.load(&mut state, "injector").unwrap();
+        modules.register::<Base>().register::<Room>().register::<Chat>().register::<Simulator>();
+        modules.load(&mut state, "simulator").unwrap();
 
         modules.packet(&mut state, "Users", &1i32.to_be_bytes());
 
         assert_eq!(state.users, Some(3));
         assert_eq!(state.log, ["users 1", "users 2"]);
-        assert!(modules.bus.injections.is_empty());
+        assert!(modules.bus.simulations.is_empty());
         assert_eq!(state.speakers, [Some("lamp"), None], "who sends it is known only while it is heard");
         let mut sent = Vec::new();
         modules.bus.outbox.drain(|name, frame| sent.push((name, frame.len())));

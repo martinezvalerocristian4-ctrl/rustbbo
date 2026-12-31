@@ -319,15 +319,14 @@ impl Painter {
 
     pub fn finish(&mut self, list: &mut DrawList, pivot: [f32; 2], scale: f32, shown: Option<[f32; 2]>) {
         self.set_dye(UNDYED);
-        let proxied = scale.abs() < 1.0 && self.items.iter().all(|(_, q)| q.blend == Blend::Normal);
+        let proxied = scale.abs() < 1.0 && self.items.iter().all(|(_, q)| matches!(q.blend, Blend::Normal | Blend::Add));
         let z = if proxied { scale.signum() } else { scale };
-        let shown = shown.filter(|_| !proxied);
         self.order.clear();
         self.order.extend(
             self.items
                 .iter()
                 .enumerate()
-                .filter(|(_, (_, quad))| shown.is_none_or(|size| quad.filter.is_some() || touches(&zoomed(*quad, pivot, z), size)))
+                .filter(|(_, (_, quad))| shown.is_none_or(|size| quad.filter.is_some() || touches(&zoomed(*quad, pivot, scale), size)))
                 .map(|(i, (sort, _))| (far_first(*sort), i as u32)),
         );
         self.order.sort_unstable();
@@ -341,7 +340,7 @@ impl Painter {
             }
             q
         }));
-        self.room_lights.gather(shown);
+        self.room_lights.gather(shown.filter(|_| !proxied));
         self.scene.lighting = self.room_lights.lighting();
         self.scene.grade = self.room_lights.grade();
         if self.scene.is_active() {
@@ -437,6 +436,28 @@ mod tests {
         painter.push(1.0, quad(12.0));
         painter.finish(&mut list, [10.0, 0.0], -0.5, None);
         assert_eq!((list.quads[1].origin[0], list.proxy.as_ref().map(|proxy| proxy.scale)), (8.0, Some(0.5)));
+    }
+
+    #[test]
+    fn a_far_room_is_reduced_whole_also_with_lights() {
+        let is_reduced = |blend: Blend| {
+            let (mut painter, mut list) = (Painter::default(), DrawList::default());
+            painter.push(1.0, quad(0.0));
+            painter.push(1.0, quad(1.0).blend(blend));
+            painter.finish(&mut list, [0.0, 0.0], 0.5, None);
+            list.proxy.is_some()
+        };
+        assert_eq!([Blend::Normal, Blend::Add, Blend::Darken, Blend::Multiply].map(is_reduced), [true, true, false, false]);
+    }
+
+    #[test]
+    fn a_reduced_room_leaves_out_what_is_off_the_screen() {
+        let mut painter = Painter::default();
+        [0.0, 150.0, 900.0].into_iter().for_each(|x| painter.push(1.0, quad(x)));
+        let mut list = DrawList::default();
+        painter.finish(&mut list, [0.0, 0.0], 0.5, Some([100.0, 100.0]));
+        assert_eq!(list.quads.iter().map(|quad| quad.origin[0]).collect::<Vec<_>>(), [0.0, 150.0]);
+        assert!(list.proxy.is_some());
     }
 
     #[test]

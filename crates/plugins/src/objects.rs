@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-pub use crate::looks::{ClothingFurni, Garment, GarmentChoice, GarmentColor, Gender, Look, LookPart};
+pub use crate::looks::{Garment, GarmentChoice, GarmentColor, Gender, Look, LookPart};
 
 /// A tile of the room. Where one is asked for, its two numbers do too: `Me.walk((4, 7))`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

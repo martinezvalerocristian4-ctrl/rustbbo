@@ -115,14 +115,23 @@ impl UserLists {
         self.shown[list as usize].get(row).copied()
     }
 
+    fn show(&mut self, list: UserList, users: Vec<i32>) {
+        if list == UserList::Banned {
+            let before = |row: &usize| self.shown[list as usize].get(*row);
+            self.selected_ban = self.selected_ban.filter(|row| before(row).is_some_and(|user| users.get(*row) == Some(user)));
+        }
+        self.shown[list as usize] = users;
+    }
+
     pub fn refresh(&mut self, window: &mut Window, list: UserList, users: &[RoomUser], templates: &RowTemplates) {
-        let (template, filter, selected) = match list {
-            UserList::Rights => (templates.rights, self.filter.as_str(), None),
-            UserList::Friends => (templates.friend, self.filter.as_str(), None),
-            UserList::Banned => (templates.banned, "", self.selected_ban),
-        };
+        let filter = if list == UserList::Banned { "" } else { self.filter.as_str() };
         let shown = users::visible_users(users, filter);
-        self.shown[list as usize] = shown.iter().map(|u| u.id).collect();
+        self.show(list, shown.iter().map(|u| u.id).collect());
+        let (template, selected) = match list {
+            UserList::Rights => (templates.rights, None),
+            UserList::Friends => (templates.friend, None),
+            UserList::Banned => (templates.banned, self.selected_ban),
+        };
         let rows = users::rows(template, &shown, self.highlighted, selected);
         if let Some(node) = window.node_mut(list.list()) {
             node.children = rows;
@@ -238,5 +247,17 @@ mod tests {
         lists.set_controller(user(1, "zed"), false);
         assert_eq!(lists.controllers.as_ref().unwrap().len(), 2);
         assert_eq!(lists.highlighted, 1);
+    }
+
+    #[test]
+    fn a_marked_ban_is_forgotten_when_its_row_is_of_somebody_else() {
+        let mut lists = UserLists::default();
+        lists.show(UserList::Banned, vec![7, 8, 9]);
+        lists.selected_ban = Some(1);
+        lists.show(UserList::Rights, vec![4]);
+        lists.show(UserList::Banned, vec![7, 8]);
+        assert_eq!(lists.selected_ban, Some(1));
+        lists.show(UserList::Banned, vec![7, 9]);
+        assert_eq!(lists.selected_ban, None);
     }
 }

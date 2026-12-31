@@ -1,4 +1,4 @@
-1.7.0 1 12
+1.7.1 1 13
 Asked Action { owner: text, name: text, help: text, confirm: text, ask: text, places: [Place], asked: [u32], parameters: [Parameter] }
 Asked Again[0] Once
 Asked Again[1] Always
@@ -479,6 +479,8 @@ Asked FurnitureCall[23] CarryAnywhere {  }
 Asked FurnitureCall[24] CarryWhereItFits {  }
 Asked FurnitureCall[25] SetStackHeight { id: FurniId, height: f32 }
 Asked FurnitureCall[26] CarriedSpot {  }
+Asked FurnitureCall[27] Spot { id: FurniId }
+Asked FurnitureCall[28] MoveOnWall { id: FurniId, spot: WallSpot }
 Asked FurnitureCall[2] Near { tile: Tile, distance: i32 }
 Asked FurnitureCall[3] Selected {  }
 Asked FurnitureCall[4] UnderPointer {  }
@@ -2035,7 +2037,7 @@ Asked PacketName[1] Out(u16)
 Asked PacketsCall[0] Send { name: u16, body: bytes }
 Asked PacketsCall[1] Block { name: PacketName }
 Asked PacketsCall[2] Unblock { name: PacketName }
-Asked PacketsCall[3] Inject { name: u16, body: bytes }
+Asked PacketsCall[3] Simulate { name: u16, body: bytes }
 Asked Page[0] Settings
 Asked Page[10] RewardTrack
 Asked Page[11] Leaderboards
@@ -2387,6 +2389,9 @@ Asked Volume[2] Music
 Asked Volume[3] Samples
 Asked Vote[0] Dislike
 Asked Vote[1] Like
+Asked WallSide[0] Left
+Asked WallSide[1] Right
+Asked WallSpot { tile: Tile, side: WallSide, across: i32, down: i32 }
 Asked WebCall[0] Ask { address: text }
 Asked WebCall[1] SendJson { address: text, json: text }
 Asked WebCall[2] Open { address: text }
@@ -3573,6 +3578,8 @@ Told Furni { id: FurniId, class: FurniClass, owner: text, owner_id: i32, tile: ?
 Told FurniClass { code: text, name: text, on_wall: bool, width: u8, length: u8, can_sit: bool, can_lie: bool, can_walk: bool, colors: [Color] }
 Told FurniId { number: i32, on_wall: bool }
 Told FurniShape { height: f32, directions: [Direction] }
+Told FurniSpot[0] Floor(Tile)
+Told FurniSpot[1] Wall(WallSpot)
 Told FurniValue { name: text, value: text }
 Told Furniture.all -> [Furni]
 Told Furniture.carried_spot -> ?CarriedSpot
@@ -3584,6 +3591,7 @@ Told Furniture.class_named -> ?FurniClass
 Told Furniture.click -> ()
 Told Furniture.color -> ?Color
 Told Furniture.fits -> bool
+Told Furniture.move_on_wall -> ()
 Told Furniture.move_to -> ()
 Told Furniture.named -> [Furni]
 Told Furniture.near -> [Furni]
@@ -3596,6 +3604,7 @@ Told Furniture.search_classes -> [FurniClass]
 Told Furniture.selected -> ?Furni
 Told Furniture.set_stack_height -> ()
 Told Furniture.shape -> ?FurniShape
+Told Furniture.spot -> ?FurniSpot
 Told Furniture.states -> [i32]
 Told Furniture.turn -> ()
 Told Furniture.under_pointer -> ?Furni
@@ -3755,8 +3764,8 @@ Told OwnedKind { class: FurniClass, count: u32 }
 Told OwnedPet { id: i32, name: text, level: i32, kind: text }
 Told Packed { kind: EventKind, message: bytes }
 Told Packets.block -> ()
-Told Packets.inject -> ()
 Told Packets.send -> ()
+Told Packets.simulate -> ()
 Told Packets.unblock -> ()
 Told PastLine { name: text, text: text, voice: ?Voice, bubble: Bubble, time: text }
 Told Pet { index: i32, id: i32, name: text, owner: text, level: i32 }
@@ -3936,6 +3945,9 @@ Told Users.with_id -> ?User
 Told Voice[0] Say
 Told Voice[1] Shout
 Told Voice[2] Whisper
+Told WallSide[0] Left
+Told WallSide[1] Right
+Told WallSpot { tile: Tile, side: WallSide, across: i32, down: i32 }
 Told Web.ask -> ()
 Told Web.open -> ()
 Told Web.request -> ()

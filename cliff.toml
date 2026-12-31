@@ -25,6 +25,8 @@ tag_pattern = "v[0-9].*"
 sort_commits = "oldest"
 commit_parsers = [
   { sha = "bf5872ea0c883bda2ac0fa6821bc3d4fcbff7982", skip = true },
+  { sha = "d5887b240975d2f147e4e6331efd698f39d4973c", skip = true },
+  { sha = "fd8e6e02d8150c7c566980d80401bf355388dc0e", skip = true },
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },
   { message = "^perf", group = "<!-- 2 -->Performance" },

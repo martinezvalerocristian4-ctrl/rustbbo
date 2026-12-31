@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 pub trait Portable: Send {}
 
 impl<T: Send> Portable for T {}
@@ -17,6 +19,10 @@ where
 }
 
 pub async fn breathe() {}
+
+pub async fn sleep(time: Duration) {
+    std::thread::sleep(time);
+}
 
 pub async fn both<A: Send, B>(first: impl AsyncFnOnce() -> A + Send, second: impl AsyncFnOnce() -> B) -> (A, B) {
     std::thread::scope(|scope| {

@@ -18,6 +18,7 @@ mod markup;
 mod measures;
 mod names;
 mod notes;
+mod pace;
 mod page;
 mod paints;
 mod palette;
@@ -38,6 +39,7 @@ mod tables;
 mod tabs;
 mod tidy;
 
+use platform::clock::Instant;
 use plugins::actions::{Argument, Panel as Side, Place};
 use plugins::keys::Shortcut;
 use plugins::ui::{Change, Touch, Widget};
@@ -53,6 +55,7 @@ use self::folding::Folding;
 use self::letters::Ground;
 pub use self::markup::FRAME;
 use self::names::Name;
+use self::pace::Pace;
 pub use self::pictures::{Painter, Subject, avatar_size};
 use self::popover::{Anchor, Bar, Popover};
 pub use self::question::{Answer, Asker, Purpose, Writes};
@@ -124,6 +127,7 @@ pub struct PluginWindow {
     pub is_hidden: bool,
     title: String,
     size: (i32, i32),
+    pace: Pace,
     is_resizable: bool,
     screen: (i32, i32),
     board: Board,
@@ -180,6 +184,7 @@ impl PluginWindow {
             is_hidden: false,
             title,
             size,
+            pace: Pace::default(),
             is_resizable,
             screen: ctx.state.screen.size(),
             board: Board::new(),
@@ -657,7 +662,12 @@ impl PluginWindow {
         if let Some((width, height)) = self.frame.window.take_resize() {
             let before = if self.size.1 > 0 { self.size.1 } else { self.frame.window.root.rect.h - height };
             self.size = ((self.size.0 + width).max(LEAST.0), (before + height).max(LEAST.1));
+            self.pace.ask();
+        }
+        let now = Instant::now();
+        if self.pace.is_time(now, ctx.state.ui.down) {
             self.rebuild(ctx, plugin);
+            self.pace.took(now, now.elapsed());
         }
         let anchor = self.anchor();
         let turns_field = self.board.turns_field(ctx);

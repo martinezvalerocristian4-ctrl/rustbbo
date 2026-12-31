@@ -20,5 +20,5 @@ pub trait PacketsHost {
     /// Delivers a message to client modules as if it had arrived from the hotel, without sending it to the hotel or back through
     /// plugin packet interceptors.
     #[needs(Packets)]
-    fn inject(&mut self, name: Incoming, body: &[u8]);
+    fn simulate(&mut self, name: Incoming, body: &[u8]);
 }

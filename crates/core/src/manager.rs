@@ -4,7 +4,7 @@ use ahash::{AHashMap, AHashSet};
 use proto::wire::Reader;
 use web_time::Instant;
 
-use crate::ctx::{Bus, Ctx, Injection, Request};
+use crate::ctx::{Bus, Ctx, Request, Simulation};
 use crate::module::{Host, Manifest, Module, ModuleDef};
 
 struct Entry<H: Host> {
@@ -301,7 +301,7 @@ impl<H: Host> Modules<H> {
         self.dispatch_packet_to_modules(state, name, body.as_ref());
     }
 
-    fn dispatch_injected_packet(&mut self, state: &mut H::State, Injection { name, body, sender }: Injection<H>) {
+    fn dispatch_simulated_packet(&mut self, state: &mut H::State, Simulation { name, body, sender }: Simulation<H>) {
         let before = self.bus.events.len();
         H::speaks(state, Some(sender));
         self.dispatch_packet_to_modules(state, name, &body);
@@ -375,7 +375,7 @@ impl<H: Host> Modules<H> {
 
     fn settle(&mut self, state: &mut H::State) {
         for _ in 0..64 {
-            if self.bus.events.is_empty() && self.bus.requests.is_empty() && self.bus.injections.is_empty() {
+            if self.bus.events.is_empty() && self.bus.requests.is_empty() && self.bus.simulations.is_empty() {
                 return;
             }
             let mut events = std::mem::take(&mut self.bus.events);
@@ -405,12 +405,12 @@ impl<H: Host> Modules<H> {
                     log::warn!("module request: {e}");
                 }
             }
-            for injection in std::mem::take(&mut self.bus.injections) {
-                self.dispatch_injected_packet(state, injection);
+            for simulation in std::mem::take(&mut self.bus.simulations) {
+                self.dispatch_simulated_packet(state, simulation);
             }
         }
         log::warn!("events kept emitting more events; dropped the rest");
         self.bus.events.clear();
-        self.bus.injections.clear();
+        self.bus.simulations.clear();
     }
 }

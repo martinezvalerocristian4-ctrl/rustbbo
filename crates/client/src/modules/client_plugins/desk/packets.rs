@@ -17,9 +17,9 @@ impl PacketsHost for Desk<'_, '_> {
         self.ctx.bus.outbox.send_body(name.name(), body);
     }
 
-    fn inject(&mut self, name: Incoming, body: &[u8]) {
+    fn simulate(&mut self, name: Incoming, body: &[u8]) {
         if name.is_fixed() || body.len() > LONGEST {
-            log::warn!("plugin {} cannot inject {name:?}", self.package.about.id);
+            log::warn!("plugin {} cannot simulate {name:?}", self.package.about.id);
             return;
         }
         let name_of_plugin = manager::name_of(self.ctx.state, &self.package.about);
@@ -28,7 +28,7 @@ impl PacketsHost for Desk<'_, '_> {
             icon: images::signature(&mut self.ctx.state.assets, self.package),
             name: name_of_plugin,
         };
-        self.ctx.inject(name.name(), body, speaker);
+        self.ctx.simulate(name.name(), body, speaker);
     }
 
     fn block(&mut self, name: PacketName) {

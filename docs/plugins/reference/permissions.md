@@ -206,7 +206,7 @@ Events: [web_page](events.md#web_page), [web_reply](events.md#web_reply).
 
 Read and change everything the client and the hotel say to each other, private messages too, and act in your name. It cannot sign in for you, see your account or spend your money.
 
-Calls: [`Packets.send`](calls.md#packets), [`Packets.block`](calls.md#packets), [`Packets.unblock`](calls.md#packets), [`Packets.inject`](calls.md#packets).
+Calls: [`Packets.send`](calls.md#packets), [`Packets.block`](calls.md#packets), [`Packets.unblock`](calls.md#packets), [`Packets.simulate`](calls.md#packets).
 
 Events: [packet_in](events.md#packet_in), [packet_out](events.md#packet_out).
 

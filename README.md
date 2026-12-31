@@ -85,7 +85,7 @@ they are written.
 | interfaces (window layouts of the original client) | 564 | 564 | 100 |
 | both together | 1766 | 1766 | 100 |
 
-The messages are those of release 151, the one of the official hotels. It has 94 more messages and 85 more windows that its own
+The messages are those of release 153, the one of the official hotels. It has 94 more messages and 85 more windows that its own
 client never uses: they are listed with the reason ([messages](docs/migration/dead-messages.md),
 [windows](docs/migration/dead-windows.md)) and do not count. 100 % means that every one is there, not that every detail is finished.
 

@@ -164,6 +164,7 @@ The furni of the room.
 | `Furniture.carry_where_it_fits()` | Shows what goes with the pointer only where it fits, as always. |  |
 | `Furniture.set_stack_height(id: FurniId, height: f32)` | Gives a stacking or walking tile its height, from 0 to 80. What is left on it stays at that height. `furni.set_stack_height(1.5)` does the same. | [furni](permissions.md#furni) |
 | `Furniture.carried_spot() -> Option<CarriedSpot>` | Where the furni that goes with the pointer would be left now, to place it or to move it. Nothing when there is none or it is not shown in the room. |  |
+| `Furniture.spot(id: FurniId) -> Option<FurniSpot>` | Where one is, on the floor or on a wall. `furni.spot()` does the same. |  |
 
 ## Groups
 
@@ -251,7 +252,6 @@ The clothes and the wardrobe.
 | `Looks.ask_collectibles()` | Asks the hotel for your collectible looks, the ones that are worn whole. They arrive later at the event `collectible_looks`. | [look](permissions.md#look) |
 | `Looks.wear_collectible(id: impl ToString)` | Wears one of your collectible looks, by its `id`. | [look](permissions.md#look) |
 | `Looks.ask_featured()` | Asks the hotel for the looks that are worn the most now. They arrive later at the event `featured_looks`. |  |
-| `Looks.clothing_furni() -> Vec<ClothingFurni>` | Every furni that gives clothes, with the garments of each one. It says from where a garment with `is_sold` comes. |  |
 
 ## Market
 
@@ -342,7 +342,7 @@ The messages between the client and the hotel. Use it only for what the rest of 
 | `Packets.send(name: Outgoing, body: &[u8])` | Sends a message, already written. `Outgoing::LookTo.send((4, 7))` is easier. | [packets](permissions.md#packets) |
 | `Packets.block(name: PacketName)` | Stops a message while the plugin runs. `Incoming::PromoArticles.block()` does the same. | [packets](permissions.md#packets) |
 | `Packets.unblock(name: PacketName)` | Lets it through again. | [packets](permissions.md#packets) |
-| `Packets.inject(name: Incoming, body: &[u8])` | Delivers a message to client modules as if it had arrived from the hotel, without sending it to the hotel or back through plugin packet interceptors. | [packets](permissions.md#packets) |
+| `Packets.simulate(name: Incoming, body: &[u8])` | Delivers a message to client modules as if it had arrived from the hotel, without sending it to the hotel or back through plugin packet interceptors. | [packets](permissions.md#packets) |
 
 ## Pets
 

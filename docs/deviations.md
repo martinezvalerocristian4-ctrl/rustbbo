@@ -393,6 +393,20 @@ These windows open in the centre the first time instead of at a fixed place:
   the way up or down.
 - **Code**: `game_room::framing`, `game_room::camera`.
 
+### The fireworks of the end of the year glow
+
+- **Here**: the bursts, their trails and the faces of the people are of soft lights, with the colours of each avatar. The user
+  prefers it to the look of the release 153.
+- **Reference**: release 151 drew them so. Since 153 they are small sprites of nine colours, and the faces are hard to
+  tell.
+- **Code**: `game_room::year_show`.
+
+### A zoomed out room is as smooth with lights as without them
+
+- **Here**: at the farthest zoom the whole room is drawn at its size and reduced, whatever furni it has.
+- **Reference**: one furni that gives light turns that off for the room, and only the avatars are still reduced well.
+- **Code**: `scene::painter`, `render::zoom_proxy`.
+
 ### The camera belongs to the player once they move it
 
 - **Here**: after dragging or zooming, nothing moves the room by itself. Until then the room is framed again when what is
@@ -499,6 +513,12 @@ These windows open in the centre the first time instead of at a fixed place:
 - **Reference**: Ctrl+Enter saves the motto, as Enter does. Its field has a single line, so it never sends a line break, and it shows
   a motto that has them with its lines together. The AIR client had it, according to players.
 - **Code**: `game_infostand::user`, `UserStand::submit`.
+
+### The name of a friend is not taken by a bot
+
+- **Here**: only players get the green name of a friend, so a friend has it also when a bot of the room has the same name.
+- **Reference**: whoever arrives first with that name takes it. If it is a bot, nothing is shown over either of them.
+- **Code**: `game_avatar::menu::friends`.
 
 ## Furni
 
@@ -971,9 +991,17 @@ The reference has no plugins, so everything about them is ours (`docs/plugins.md
 - **Reference**: it has no plugins.
 - **Code**: `client_plugins::window::{boxed, bars, paints, styled}`, `ui::paintwork`, `ui::scrollbar`.
 
-### A plugin delivers a message as if it came from the hotel
+### A plugin moves what hangs on a wall by its numbers
 
-- **Here**: `Incoming::….inject(…)` gives a message to the client without telling the hotel nor the other plugins. When it opens a
+- **Here**: `furni.spot()` says where a furni is, on the floor or on a wall, and `furni.move_to(spot)` moves it. One of the wall goes to
+  the tile, the side and the pixels the plugin says, also where the pointer would not leave it: the hotel decides whether it stays.
+  It needs the same rights as moving it by hand and sends the same message, `MoveWallItem`.
+- **Reference**: what hangs is only moved with the pointer, inside of the walls that are seen.
+- **Code**: `plugins::room::spot`, `client_plugins::desk::room`, `game_furni::actions::move_on_wall`.
+
+### A plugin simulates a message of the hotel
+
+- **Here**: `Incoming::….simulate(…)` gives a message to the client without telling the hotel nor the other plugins. When it opens a
   notice, the window has the name of the plugin as its title and a line that says who sent it, which the plugin cannot take away.
   They count as windows that a plugin opens, so there are a few at most.
 - **Reference**: it has no plugins.

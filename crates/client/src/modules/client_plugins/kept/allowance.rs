@@ -113,9 +113,9 @@ impl Allowance {
     pub fn charge(&mut self, ctx: &mut Ctx, since: Mark, id: &str) -> Charge {
         let events = ctx.bus.events_since(since);
         let local_events = events.iter().filter(|event| stays_in_the_client(event)).count();
-        let injected = ctx.bus.injections_since(since);
-        let shown = injected.iter().filter(|injection| OPEN_WINDOWS.contains(&injection.name)).count();
-        let local = injected.len() - shown + local_events;
+        let simulated = ctx.bus.simulations_since(since);
+        let shown = simulated.iter().filter(|simulation| OPEN_WINDOWS.contains(&simulation.name)).count();
+        let local = simulated.len() - shown + local_events;
         let interrupting_events = events.iter().filter(|event| interrupts(event)).count();
         let interruptions = shown + interrupting_events;
         let messages = ctx.bus.messages_since(since) + events.len() - local_events - interrupting_events;
@@ -154,14 +154,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn local_packet_injections_use_the_client_order_allowance() {
+    fn local_packet_simulations_use_the_client_order_allowance() {
         let mut engine = crate::engine::Engine::new(Default::default(), |_| {});
         let mut bus = framework::Bus::<crate::host::Client>::default();
         let mark = bus.mark();
         let mut ctx = Ctx { state: &mut engine.state, bus: &mut bus, module: "test" };
         let mut allowance = Allowance::default();
 
-        ctx.inject("WiredClickSettings", &[1, 0], crate::additions::Speaker { name: "Lamp".into(), words: String::new(), icon: None });
+        ctx.simulate("WiredClickSettings", &[1, 0], crate::additions::Speaker { name: "Lamp".into(), words: String::new(), icon: None });
 
         assert_eq!(allowance.charge(&mut ctx, mark, "test"), Charge::Allowed);
         assert_eq!(allowance.orders.left, ORDERS.most - 1.0);
@@ -175,7 +175,7 @@ mod tests {
             let mut bus = framework::Bus::<crate::host::Client>::default();
             let mark = bus.mark();
             let mut ctx = Ctx { state: &mut engine.state, bus: &mut bus, module: "test" };
-            ctx.inject("ModeratorCaution", &[0, 0], crate::additions::Speaker { name: "Lamp".into(), words: String::new(), icon: None });
+            ctx.simulate("ModeratorCaution", &[0, 0], crate::additions::Speaker { name: "Lamp".into(), words: String::new(), icon: None });
             allowance.charge(&mut ctx, mark, "test")
         };
         assert_eq!([(); 4].map(|()| send()), [Charge::Allowed, Charge::Allowed, Charge::Allowed, Charge::Dropped]);

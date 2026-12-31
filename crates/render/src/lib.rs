@@ -189,6 +189,18 @@ mod tests {
         assert_eq!(at(0, 0), &[0, 0, 0, 255]);
     }
 
+    #[test]
+    fn a_light_in_the_zoom_proxy_adds_to_what_is_under_the_room() {
+        let Some(mut renderer) = headless() else { return };
+        let solid = |rgb: u32| Quad::sprite(renderer.white(), 0.0, 0.0, false).scaled(4.0, 4.0).tint(rgb, 255);
+        let mut list = DrawList::default();
+        list.push(solid(0x40_0000).scaled(8.0, 8.0));
+        list.push(solid(0x00_4000).blend(Blend::Add));
+        list.proxy = Some(ZoomProxy { quads: 1..2, pivot: [0.0, 0.0], scale: 0.5 });
+        let rgba = renderer.render_to_rgba((8, 8), 1, &list);
+        assert_eq!((pixel(&rgba, 0, 0), pixel(&rgba, 6, 0)), ([0x40, 0x40, 0], [0x40, 0, 0]));
+    }
+
     fn scene(renderer: &Renderer, filter: SceneFilter) -> DrawList {
         let mut list = DrawList::default();
         let solid = |x: f32, w: f32, rgb: u32| Quad::sprite(renderer.white(), x, 0.0, false).scaled(w, 32.0).tint(rgb, 255);
