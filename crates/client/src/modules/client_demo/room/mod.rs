@@ -34,6 +34,8 @@ pub struct DemoRoom {
     pub(super) crowd: super::crowd::DemoCrowd,
     pub(super) quiet: bool,
     pub(super) is_lit: bool,
+    pub(super) is_posed: bool,
+    pub(super) start: (i32, i32),
     pub(super) glowing: std::ops::Range<usize>,
     pub(super) furni: Vec<Furni>,
     pub(super) stock: Vec<super::stock::Stocked>,
@@ -95,6 +97,8 @@ impl DemoRoom {
             crowd: Default::default(),
             quiet: false,
             is_lit: false,
+            is_posed: false,
+            start: DOOR,
             glowing: 0..0,
             furni,
             label: FurnitureLabel {

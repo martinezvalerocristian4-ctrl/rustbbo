@@ -4,6 +4,7 @@ use proto::messages::{Chat as ChatMessage, ChatLook};
 
 use super::bubble;
 use super::commands::{self, Command};
+use super::outgoing::{split, write};
 use super::translated::Translated;
 use super::arena::{PLAYER_INDEX, arena_style};
 use super::{Chat, Face, Line, own_unit};
@@ -101,20 +102,25 @@ impl Chat {
         });
     }
 
-    pub(super) fn enter(&mut self, ctx: &mut Ctx, text: &str, shift: bool) {
+    pub(super) fn enter(&mut self, ctx: &mut Ctx, line: &str, shift: bool) {
+        let mut out = split(ctx, line, shift);
+        if !out.keep.is_empty() {
+            write(ctx, std::mem::take(&mut out.keep));
+        }
         let caller = commands::caller(ctx);
-        let command = commands::parse(text, &caller);
-        let named = commands::named(text, &caller);
-        let text = named.as_deref().unwrap_or(text);
+        let command = commands::parse(&out.text, &caller);
+        if let Some(named) = commands::named(&out.text, &caller) {
+            out.text = named;
+        }
         let is_said = matches!(command, None | Some(Command::ExpressThenChat(_)));
         if command == Some(Command::Special(commands::Special::EjectAll)) {
-            self.eject_all = text.to_owned();
+            self.eject_all.clone_from(&out.text);
         }
         if let Some(command) = command {
             commands::run(ctx, command);
         }
         if is_said {
-            self.say(ctx, text, shift, caller.selected.as_deref());
+            self.say(ctx, out);
         }
     }
 

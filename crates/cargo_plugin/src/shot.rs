@@ -20,6 +20,7 @@ pub struct Wanted {
     after: Option<f32>,
     language: Option<String>,
     settings: Settings,
+    scene: Scene,
     lines: Vec<String>,
 }
 
@@ -27,6 +28,12 @@ pub struct Wanted {
 enum Settings {
     First,
     OfTheLastPicture,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Scene {
+    Usual,
+    Clean,
 }
 
 impl Wanted {
@@ -47,6 +54,7 @@ impl Wanted {
             window: arguments.option("--window")?,
             language: arguments.option("--language")?,
             settings: if arguments.has("--keep") { Settings::OfTheLastPicture } else { Settings::First },
+            scene: if arguments.has("--clean") { Scene::Clean } else { Scene::Usual },
             lines: arguments.rest(),
         })
     }
@@ -73,7 +81,12 @@ pub fn take(project: &Project, wanted: Wanted) -> Result<(), Trouble> {
     command.arg("--stop-at-trouble").arg("--snapshot").arg(&picture).args(["--size", SIZE, "--seconds", &seconds.to_string()]);
     let is_of_a_window = wanted.window.is_some() || wanted.lines.is_empty();
     if is_of_a_window {
-        command.args(["--show-window", &wanted.window.unwrap_or_default(), "--crop-window"]);
+        command.args(["--show-window", &wanted.window.unwrap_or_default()]);
+    }
+    match wanted.scene {
+        Scene::Clean => _ = command.arg("--without-interface"),
+        Scene::Usual if is_of_a_window => _ = command.arg("--crop-window"),
+        Scene::Usual => {}
     }
     for tab in &wanted.tabs {
         command.args(["--show-tab", tab]);
@@ -106,6 +119,9 @@ mod tests {
         let wanted = Arguments::of(shot, given).and_then(Wanted::of).expect("it is well written");
         assert_eq!((wanted.lines.len(), wanted.to, wanted.window), (2, Some("a.png".into()), None));
         assert_eq!((wanted.settings, wanted.tabs, wanted.after), (Settings::First, vec!["Room".to_owned(), "Light".to_owned()], Some(2.5)));
+        assert_eq!(wanted.scene, Scene::Usual);
+        let clean = Arguments::of(shot, vec!["--clean".into()]).and_then(Wanted::of).expect("it is well written");
+        assert_eq!((clean.scene, clean.lines.len()), (Scene::Clean, 0));
         let soon = Arguments::of(shot, vec!["--after".into(), "soon".into()]).and_then(Wanted::of);
         assert!(soon.is_err_and(|why| why.to_string().contains("soon")));
     }

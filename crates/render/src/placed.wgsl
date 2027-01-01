@@ -43,9 +43,11 @@ fn solved(a: vec2<f32>, b: vec2<f32>, d: vec2<f32>) -> vec2<f32> {
     return vec2(d.x * b.y - d.y * b.x, a.x * d.y - a.y * d.x) / whole;
 }
 
+const HIGHLIGHT: f32 = 5.0;
+
 @fragment
 fn fs_place(in: VsOut, @location(11) @interpolate(flat) surface: vec4<f32>) -> @location(0) vec4<f32> {
-    if (shaded(in).a < 0.5) {
+    if (surface.w == HIGHLIGHT || shaded(in).a < 0.5) {
         discard;
     }
     return place_of(in, surface);
@@ -53,7 +55,7 @@ fn fs_place(in: VsOut, @location(11) @interpolate(flat) surface: vec4<f32>) -> @
 
 @fragment
 fn fs_faint(in: VsOut, @location(11) @interpolate(flat) surface: vec4<f32>) -> @location(0) vec4<f32> {
-    if (shaded(in).a < 0.02) {
+    if (surface.w == HIGHLIGHT || shaded(in).a < 0.02) {
         discard;
     }
     return place_of(in, surface);

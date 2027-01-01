@@ -8,7 +8,7 @@ use framework::{Manifest, Module, ModuleDef};
 use self::cards::{CARDS, Card, Cards, Pointer};
 use crate::engine::assets::{AssetStore, Decoded};
 use crate::engine::options::RoomLighting;
-use crate::host::{Client, Ctx, Event, Frame, State};
+use crate::host::{Client, Ctx, Event, Frame, News, State};
 use crate::session::notification::LIGHT_SETTINGS_LINK;
 use crate::windows::path::{has, is_close};
 use crate::windows::view_panel::Panel;
@@ -58,6 +58,7 @@ impl ModuleDef<Client> for NewLights {
 
 fn is_time(state: &State) -> bool {
     !state.options.lights_told
+        && state.settings.news == News::Told
         && !state.refuses_lights()
         && !state.loading.visible
         && state.updates.prompt().is_none()

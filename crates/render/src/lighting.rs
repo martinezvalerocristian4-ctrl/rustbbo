@@ -53,6 +53,7 @@ enum Facing {
     X,
     Y,
     Viewer,
+    Highlight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -64,6 +65,7 @@ pub struct Surface {
 
 impl Surface {
     pub const UNLIT: Self = Self { facing: Facing::Nowhere, at: [0.0; 3], shines: false };
+    pub const HIGHLIGHT: Self = Self { facing: Facing::Highlight, ..Self::UNLIT };
 
     pub const fn floor(at: [f32; 3]) -> Self {
         Self { facing: Facing::Up, at, shines: false }
@@ -92,6 +94,7 @@ impl Surface {
             Facing::X => 2.0,
             Facing::Y => 3.0,
             Facing::Viewer => 4.0,
+            Facing::Highlight => 5.0,
         };
         let [x, y, z] = projection.relative(self.at);
         PlacedSurface { at: [x, y, z, if self.shines { -kind } else { kind }], order: 1.0 - (order + 1) as f32 / ORDERS }
@@ -155,6 +158,7 @@ pub(crate) struct Staged {
     surfaces: Vec<PlacedSurface>,
     quads: Vec<Option<usize>>,
     glowing: Vec<Range<u32>>,
+    highlights: Vec<Range<u32>>,
     lamps: Vec<LampInstance>,
     silhouettes: Silhouettes,
     relief: Option<Arc<Relief>>,
@@ -167,6 +171,7 @@ impl Staged {
         self.silhouettes.clear();
         self.quads.clear();
         self.glowing.clear();
+        self.highlights.clear();
         self.relief = None;
     }
 
@@ -180,10 +185,14 @@ impl Staged {
 
     pub(crate) fn surface(&mut self, projection: &Projection, surface: Surface, quad: Option<usize>, blend: Blend) {
         let index = self.surfaces.len() as u32;
-        match self.glowing.last_mut() {
-            _ if blend != Blend::Add => {}
+        let extend = |runs: &mut Vec<Range<u32>>| match runs.last_mut() {
             Some(run) if run.end == index => run.end += 1,
-            _ => self.glowing.push(index..index + 1),
+            _ => runs.push(index..index + 1),
+        };
+        if blend == Blend::Add {
+            extend(&mut self.glowing);
+        } else if surface.facing == Facing::Highlight {
+            extend(&mut self.highlights);
         }
         self.surfaces.push(surface.placed(projection, self.surfaces.len()));
         self.quads.push(quad);
@@ -208,6 +217,7 @@ struct Targets {
     depth: wgpu::TextureView,
     light: wgpu::TextureView,
     glow: wgpu::TextureView,
+    highlights: Option<wgpu::TextureView>,
     halos: [[wgpu::TextureView; 2]; 2],
     lamps: wgpu::BindGroup,
     shrink: [wgpu::BindGroup; 2],
@@ -221,6 +231,8 @@ struct Pipelines {
     faint: wgpu::RenderPipeline,
     outline: wgpu::RenderPipeline,
     glow: wgpu::RenderPipeline,
+    highlights: wgpu::RenderPipeline,
+    cover: wgpu::RenderPipeline,
     lamps: wgpu::RenderPipeline,
     shrink: wgpu::RenderPipeline,
     across: wgpu::RenderPipeline,
@@ -289,6 +301,7 @@ pub(crate) struct LightPass {
     lamps: Growing,
     lit: u32,
     glowing: Vec<Range<u32>>,
+    highlights: Vec<Range<u32>>,
     casts: bool,
     empty: wgpu::TextureView,
     ground: Ground,
@@ -402,7 +415,8 @@ impl LightPass {
             ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
             count: None,
         };
-        let entries = [uniform_entry(0, both), image(1), image(2), image(3), image(4), image(5), image(6), sampled, image(8), image(9)];
+        let entries =
+            [uniform_entry(0, both), image(1), image(2), image(3), image(4), image(5), image(6), sampled, image(8), image(9), image(10)];
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("lighting"), entries: &entries });
         let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("placed view"),
@@ -445,6 +459,12 @@ impl LightPass {
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         };
+        let cover = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let overlay = |label, blend| quad(label, ("vs_placed", "fs_main"), (COLORS, Some(blend)), None);
         let pipelines = Pipelines {
             outline: Recipe {
                 label: "outlines",
@@ -459,6 +479,8 @@ impl LightPass {
             place: quad("places", ("vs_placed", "fs_place"), (POSITIONS, None), Some(on_top(true))),
             faint: quad("faint places", ("vs_faint", "fs_faint"), (POSITIONS, None), Some(on_top(true))),
             glow: quad("glow", ("vs_placed", "fs_glow"), (COLORS, Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING)), Some(on_top(false))),
+            highlights: overlay("highlights", wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            cover: overlay("cover highlights", wgpu::BlendState { color: cover, alpha: cover }),
             lamps: Recipe {
                 label: "lamps",
                 layout: &full_layout,
@@ -507,6 +529,7 @@ impl LightPass {
             lamps: Growing::new(device, "lamps", (std::mem::size_of::<LampInstance>() * MOST_LAMPS) as u64),
             lit: 0,
             glowing: Vec::new(),
+            highlights: Vec::new(),
             casts: false,
             ground: Ground::new(device, (1, 1)),
             outlines: None,
@@ -522,13 +545,14 @@ impl LightPass {
         self.outlines = None;
     }
 
-    fn bind(&self, device: &wgpu::Device, images: [&wgpu::TextureView; 6]) -> wgpu::BindGroup {
+    fn bind(&self, device: &wgpu::Device, images: [&wgpu::TextureView; 6], highlights: &wgpu::TextureView) -> wgpu::BindGroup {
         let outlines = self.outlines.as_ref().unwrap_or(&self.empty);
         let mut entries = vec![
             wgpu::BindGroupEntry { binding: 0, resource: self.view.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&self.sampler) },
             wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&self.ground.view) },
             wgpu::BindGroupEntry { binding: 9, resource: wgpu::BindingResource::TextureView(outlines) },
+            wgpu::BindGroupEntry { binding: 10, resource: wgpu::BindingResource::TextureView(highlights) },
         ];
         entries.extend(
             (1..).zip(images).map(|(binding, view)| wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(view) }),
@@ -537,7 +561,11 @@ impl LightPass {
     }
 
     fn fit(&mut self, device: &wgpu::Device, size: (u32, u32), zoom: u32, work: Work) {
-        if self.targets.as_ref().is_some_and(|t| (t.size, t.zoom, t.work) == (size, zoom, work)) {
+        if self
+            .targets
+            .as_ref()
+            .is_some_and(|t| (t.size, t.zoom, t.work) == (size, zoom, work) && (self.highlights.is_empty() || t.highlights.is_some()))
+        {
             return;
         }
         let small = match work {
@@ -552,18 +580,20 @@ impl LightPass {
         let depth = texture(device, "depths of the places", DEPTHS, small);
         let light = texture(device, "light", POSITIONS, shrunk(step));
         let glow = texture(device, "glow", COLORS, small);
+        let highlights = (!self.highlights.is_empty()).then(|| texture(device, "highlights", COLORS, small));
         let halos = [halo(SHRINK), halo(SHRINK * SHRINK)];
         let none = &self.empty;
-        let from = |source: &wgpu::TextureView| self.bind(device, [none, none, none, source, none, none]);
+        let from = |source: &wgpu::TextureView| self.bind(device, [none, none, none, source, none, none], none);
         self.targets = Some(Targets {
             size,
             zoom,
             work,
-            lamps: self.bind(device, [none, &place, none, none, none, none]),
+            lamps: self.bind(device, [none, &place, none, none, none, none], none),
             shrink: [from(&glow), from(&halos[0][0])],
             across: [from(&halos[0][0]), from(&halos[1][0])],
             down: [from(&halos[0][1]), from(&halos[1][1])],
-            show: self.bind(device, [&room, &place, &light, &glow, &halos[0][0], &halos[1][0]]),
+            show: self.bind(device, [&room, &place, &light, &glow, &halos[0][0], &halos[1][0]], highlights.as_ref().unwrap_or(none)),
+            highlights,
             room,
             place,
             depth,
@@ -595,6 +625,7 @@ impl LightPass {
             self.targets = None;
         }
         let step = lighting.map_or(1, Lighting::step);
+        self.highlights.clone_from(&staged.highlights);
         self.fit(device, frame.size, zoom, if lighting.is_some() { Work::Light { step } } else { Work::Colors });
         let small = [frame.size.0, frame.size.1].map(|side| side.max(1).div_ceil(zoom) as f32);
         let (projection, ambient, halo) = lighting.map_or_else(Default::default, |l| (l.projection, l.ambient, l.halo));
@@ -608,7 +639,7 @@ impl LightPass {
             tint: [r, g, b, 1.0],
             grade: [brightness, contrast, saturation, vignette],
             size: [small[0], small[1], zoom as f32, step as f32],
-            outside: [outside_r, outside_g, outside_b, 1.0],
+            outside: [outside_r, outside_g, outside_b, if self.highlights.is_empty() { 0.0 } else { 1.0 }],
             relief: [0.0; 4],
             levels: [0.0; 4],
             cells: [Cell::zeroed(); MOST_CASTERS],
@@ -660,6 +691,20 @@ impl LightPass {
             pass.draw(0..6, run.clone());
         }
         drop(pass);
+        if let Some(target) = t.highlights.as_ref().filter(|_| !self.highlights.is_empty()) {
+            let mut pass = begin(encoder, "highlights", target, None);
+            bind(&mut pass, &self.pipelines.highlights, &self.surfaces);
+            let mut runs = self.highlights.iter().peekable();
+            while let Some(run) = runs.next() {
+                pass.set_pipeline(&self.pipelines.highlights);
+                pass.draw(0..6, run.clone());
+                let end = runs.peek().map_or(quads.range.end, |next| next.start);
+                if run.end < end {
+                    pass.set_pipeline(&self.pipelines.cover);
+                    pass.draw(0..6, run.end..end);
+                }
+            }
+        }
         if let Some(outlines) = self.outlines.as_ref().filter(|_| self.casts) {
             let mut pass = begin(encoder, "outlines", outlines, None);
             bind(&mut pass, &self.pipelines.outline, &self.placements);

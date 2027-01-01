@@ -5,6 +5,7 @@
   <img src="https://img.shields.io/badge/protocol-1202%2F1202-brightgreen" alt="Protocol 1202 of 1202 messages">
   <img src="https://img.shields.io/badge/interfaces-564%2F564-brightgreen" alt="Interfaces 564 of 564 layouts">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
+  <a href="https://discord.gg/H7xDP8BHsY"><img src="https://img.shields.io/badge/chat-Discord-5865F2" alt="Discord server"></a>
 </p>
 
 # Rustbbo
@@ -31,7 +32,8 @@ cargo run --release -p client -- --demo --snapshot room.png   # headless: render
 | `--client-assets <url>` | client bundles: a classic-js release `…/generated` URL on the Habbo CDN (default the current release) or a local unpacked folder |
 | `--deeplink "habbo://hab?server=hhes&token=…"` | log in with a login link of the website; with the button `Use as default client` of the login screen the system opens those links with this client, and gives them back to the program that had them when you stop using it |
 | `--folder <path>` | work in that folder (used by the links) |
-| `--demo` | start a local hotel that speaks the real protocol |
+| `--demo` | start a local hotel that speaks the real protocol. The windows with news of the client stay closed; `--news` opens them |
+| `--without-interface` | only the room, its windows and the plugins, for clean pictures |
 | `--login` | open the login screen even in `--demo` (any well-formed invented ticket enters the demo hotel) |
 | `--snapshot <png> [--seconds n] [--size w,h] [--scale percent] [--walk x,y] [--say text]` | render headless, as in a system with that scale |
 | `--open <icon> [--click x,y] [--press x,y] [--move x,y] [--release x,y] [--type text]` | snapshot script: open a toolbar window, then click, drag and type in order |

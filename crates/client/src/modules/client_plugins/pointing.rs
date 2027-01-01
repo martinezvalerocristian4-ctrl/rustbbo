@@ -153,7 +153,9 @@ impl Pointing {
                 told.extend(lifted.map(|key| KeyRelease { key }.into()));
             }
             Event::Zoom { level } if audience.hears(EventKind::Zoom) => told.extend(zoomed(state, level, false)),
-            Event::Wheel { steps, x, y } if audience.hears(EventKind::Zoom) && state.modifiers.only_ctrl() && !state.over_ui(x, y) => {
+            Event::Wheel { steps, x, y }
+                if audience.hears(EventKind::Zoom) && state.modifiers.only_ctrl() && state.room_gets_wheel(x, y) =>
+            {
                 told.extend(zoomed(state, zoom_after(state, steps), true));
             }
             Event::MirrorRoom if audience.hears(EventKind::Mirror) => told.push(Mirror::new(!state.screen.mirrored).into()),

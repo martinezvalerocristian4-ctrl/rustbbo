@@ -35,7 +35,7 @@ use crate::scene::selection::select;
 use crate::windows::words::{Author, ReadText, Reader as WordReader, Said, Surface};
 
 pub use self::mode::Kind as Voice;
-pub use self::outgoing::{Speech, start_whisper};
+pub use self::outgoing::{Speech, split, start_whisper, write};
 
 const FLOOD_CONTROL: &str = "FloodControl";
 const VIEW_BOTTOM_STAGE_RATIO: f64 = 0.25;
@@ -470,6 +470,30 @@ mod tests {
         }
     }
 
+    fn sent_by(line: &str) -> (Vec<(String, String)>, String) {
+        let mut engine = Engine::new(Default::default(), |_| {});
+        let mut ctx = Ctx { state: &mut engine.state, bus: &mut engine.modules.bus, module: "game_chat" };
+        Chat::default().event(&mut ctx, &Event::Text { line: line.into(), shift: false });
+        let mut sent = Vec::new();
+        ctx.bus.outbox.drain(|name, frame| {
+            if name != "EventLog" {
+                let body = Reader::new(&frame[6..]).string().unwrap_or_default();
+                sent.push((name.to_owned(), body));
+            }
+        });
+        (sent, std::mem::take(&mut ctx.state.input))
+    }
+
+    #[test]
+    fn a_command_runs_also_while_whispering_and_the_whisper_stays() {
+        let (sent, kept) = sent_by(":tell Pip :sign 3");
+        assert_eq!(sent.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["Sign"]);
+        assert_eq!(kept, ":tell Pip ");
+        let (sent, kept) = sent_by(":tell Pip :) hello");
+        assert_eq!((sent, kept.as_str()), (vec![("Whisper".to_owned(), "Pip :) hello".to_owned())], ":tell Pip "));
+        assert_eq!(sent_by(":sign 3"), (vec![("Sign".to_owned(), String::new())], String::new()));
+    }
+
     #[test]
     fn blank_chat_skips_outgoing_translation() {
         let mut engine = Engine::new(Default::default(), |_| {});
@@ -479,10 +503,10 @@ mod tests {
         ctx.state.translation.wear(settings);
         ctx.state.translation.allow(Pair::new(settings.read, settings.send).unwrap());
 
-        chat.say(&mut ctx, " ", false, None);
+        chat.enter(&mut ctx, " ", false);
         assert_eq!(chat.sent.front().map(|(text, _)| text.as_str()), Some(" "));
 
-        chat.say(&mut ctx, "  hello  ", false, None);
+        chat.enter(&mut ctx, "  hello  ", false);
         assert_eq!(chat.outgoing.len(), 1);
     }
 

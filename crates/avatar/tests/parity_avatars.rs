@@ -366,3 +366,63 @@ fn a_remembered_avatar_equals_the_one_composed_at_its_moment() {
     }
     assert!(recalled > seen.len(), "{recalled} moments of {} poses came back", seen.len());
 }
+
+const CHANGES: [(&str, &str); 20] = [
+    ("talk", r#"{"talk":true}"#),
+    ("hush", r#"{"talk":false}"#),
+    ("blink", r#"{"sleep":true}"#),
+    ("smile", r#"{"gesture":1}"#),
+    ("angry", r#"{"gesture":2}"#),
+    ("shocked", r#"{"gesture":3}"#),
+    ("sad", r#"{"gesture":4}"#),
+    ("sign", r#"{"sign":5}"#),
+    ("carry", r#"{"carry":1}"#),
+    ("use", r#"{"carry":5,"use":true}"#),
+    ("wave", r#"{"expression":1}"#),
+    ("blow", r#"{"expression":2}"#),
+    ("laugh", r#"{"expression":3}"#),
+    ("idle", r#"{"expression":5}"#),
+    ("jump", r#"{"expression":6}"#),
+    ("respect", r#"{"expression":7}"#),
+    ("dance1", r#"{"dance":1}"#),
+    ("dance4", r#"{"dance":4}"#),
+    ("sit", r#"{"posture":"sit"}"#),
+    ("walk", r#"{"posture":"mv"}"#),
+];
+
+const GOES_ON: [(&str, &str); 18] = [
+    (r#"{}"#, "hush"),
+    (r#"{"dance":1}"#, "talk hush blink smile angry shocked sad carry use dance1"),
+    (r#"{"dance":2}"#, "talk hush blink smile angry shocked sad carry use jump"),
+    (r#"{"dance":3}"#, "talk hush blink smile angry shocked sad carry use"),
+    (r#"{"dance":4}"#, "talk hush blink smile angry shocked sad carry use dance4"),
+    (r#"{"posture":"sit"}"#, "hush jump dance1 dance4 sit"),
+    (r#"{"posture":"mv"}"#, "hush blink walk"),
+    (r#"{"posture":"lay"}"#, "hush smile angry shocked sad carry use blow"),
+    (r#"{"posture":"sit","dance":1}"#, "talk hush blink smile angry shocked sad carry use jump dance1 dance4 sit"),
+    (r#"{"posture":"mv","dance":3}"#, "talk hush blink smile angry shocked sad carry use walk"),
+    (r#"{"expression":1}"#, "hush wave dance1 dance4"),
+    (r#"{"expression":7}"#, "hush respect dance1 dance4"),
+    (r#"{"expression":3}"#, "hush laugh dance1 dance4"),
+    (r#"{"sign":3}"#, "hush jump dance1 dance4"),
+    (r#"{"carry":1}"#, "hush carry"),
+    (r#"{"expression":1,"dance":2}"#, "talk hush blink smile angry shocked sad carry use wave dance1 dance4"),
+    (r#"{"talk":true,"dance":2}"#, "talk hush blink smile angry shocked sad carry use jump"),
+    (r#"{"talk":true}"#, "talk"),
+];
+
+#[test]
+fn the_actions_begin_again_when_they_do_in_the_reference() {
+    let golden = golden();
+    let reference = Reference::parse(&golden);
+    let mut composer = Composer::default();
+    let read = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+    for (base, goes_on) in GOES_ON {
+        for (name, change) in CHANGES {
+            let (before, mut after) = (read(base), read(base));
+            after.as_object_mut().unwrap().extend(read(change).as_object().unwrap().clone());
+            let keeps = composer.keeps_actions(&reference.inputs(), pose(&before), pose(&after));
+            assert_eq!(keeps, goes_on.split(' ').any(|known| known == name), "{base} and then {name}");
+        }
+    }
+}

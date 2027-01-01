@@ -14,6 +14,7 @@ use super::names::Name;
 use super::page::STRANGE;
 use crate::content::UiContent;
 use crate::engine::assets::AssetStore;
+use crate::engine::compose::Compositions;
 use crate::host::State;
 use crate::imaging::badge_display::badge_url;
 use crate::imaging::furni_image::{FurniImages, FurniLook, IconLook, Posed, Side};
@@ -85,6 +86,13 @@ struct Picture {
     subject: Subject<'static>,
     is_enabled: bool,
     quads: Vec<Quad>,
+}
+
+impl Picture {
+    fn is_kept(&self, compositions: &mut Compositions) -> bool {
+        let is_composed = matches!(self.subject, Subject::PosedAvatar { size: AvatarSize::Small, .. });
+        !is_composed || self.quads.iter().all(|quad| compositions.hold(quad.tex))
+    }
 }
 
 #[derive(Default)]
@@ -287,7 +295,7 @@ impl Pictures {
     pub fn draw(&mut self, state: &mut State, plugin: &Cover) {
         for picture in &mut self.shown {
             let moment = matches!(picture.subject, Subject::PosedAvatar { .. }).then(|| Moment::now(state));
-            if moment.is_some() && picture.moment == moment {
+            if moment.is_some() && picture.moment == moment && picture.is_kept(&mut state.compositions) {
                 continue;
             }
             picture.moment = moment;
@@ -300,5 +308,38 @@ impl Pictures {
 
     pub fn bitmaps(&self) -> impl Iterator<Item = (&str, &[Quad])> {
         self.shown.iter().map(|picture| (picture.name.as_str(), picture.quads.as_slice()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use render::{ComposeKind, DrawList};
+
+    use super::*;
+    use crate::engine::compose::ImageKey;
+
+    fn avatar(size: AvatarSize, quads: Vec<Quad>) -> Picture {
+        let subject = Subject::PosedAvatar { figure: "hd-180-1".into(), facing: Direction::South, size, pose: AvatarPose::default() };
+        Picture { name: String::new(), moment: None, subject, is_enabled: true, quads }
+    }
+
+    #[test]
+    fn a_small_avatar_that_does_not_change_keeps_its_image() {
+        let Some(mut renderer) = render::headless() else { return };
+        let mut compositions = Compositions::default();
+        let source = Quad::sprite(TexRect { page: 0, x: 0, y: 0, w: 4, h: 4 }, 0.0, 0.0, false);
+        let image = compositions.request_image(ImageKey(1), (8, 8), ComposeKind::Half, &[source]);
+        let mut list = DrawList::default();
+        list.push(Quad::sprite(image, 0.0, 0.0, false));
+        assert!(!avatar(AvatarSize::Small, list.quads.clone()).is_kept(&mut compositions), "it is not drawn yet");
+        compositions.bake(&mut renderer, &mut list);
+        let small = avatar(AvatarSize::Small, list.quads);
+        for frame in 0..10 {
+            assert!(small.is_kept(&mut compositions), "frame {frame}");
+            compositions.bake(&mut renderer, &mut DrawList::default());
+        }
+        compositions.bake(&mut renderer, &mut DrawList::default());
+        assert!(!small.is_kept(&mut compositions), "nobody asked for it and it is gone");
+        assert!(avatar(AvatarSize::Usual, vec![source]).is_kept(&mut compositions));
     }
 }

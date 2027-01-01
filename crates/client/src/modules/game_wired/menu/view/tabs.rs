@@ -57,6 +57,10 @@ impl View {
         }
     }
 
+    pub(super) fn viewing_tab(&self) -> Option<TabId> {
+        self.active.filter(|_| self.viewing)
+    }
+
     pub(super) fn update_loading(&mut self, env: &mut Env, tab: TabId) {
         let ready = self.ready(tab);
         let i = index(tab);
@@ -64,9 +68,8 @@ impl View {
             self.initialize(env, tab);
         }
         self.loading[i] = !ready;
-        let viewing = self.viewing && self.active == Some(tab);
         let shown = self.window.root.find(LOADING).is_some_and(|n| n.visible);
-        if viewing && shown != self.loading[i] {
+        if self.viewing_tab() == Some(tab) && shown != self.loading[i] {
             set_visible(&mut self.window.root, LOADING, self.loading[i]);
             let title = env.loc(if self.loading[i] { "wiredmenu.title.loading" } else { "wiredmenu.title" });
             if let Some(frame) = self.window.root.find_mut(FRAME) {

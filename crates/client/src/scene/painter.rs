@@ -31,6 +31,7 @@ pub struct PlaneFill {
 pub struct RoomColors {
     pub planes: u32,
     pub sprites: u32,
+    pub keep_highlights: bool,
     pub background: u32,
     pub backdrop: Option<Quad>,
     pub colorizer: Option<Quad>,
@@ -38,7 +39,7 @@ pub struct RoomColors {
 
 impl Default for RoomColors {
     fn default() -> Self {
-        Self { planes: WHITE, sprites: WHITE, background: 0, backdrop: None, colorizer: None }
+        Self { planes: WHITE, sprites: WHITE, keep_highlights: false, background: 0, backdrop: None, colorizer: None }
     }
 }
 
@@ -308,6 +309,15 @@ impl Painter {
         self.set_dye(dye);
     }
 
+    pub fn push_highlight(&mut self, sort: f64, quad: Quad) {
+        let surface = self.surface;
+        if self.colors.keep_highlights {
+            self.surface = Surface::HIGHLIGHT;
+        }
+        self.push_undyed(sort, quad);
+        self.surface = surface;
+    }
+
     pub fn push_owned(&mut self, sort: f64, quad: Quad, owner: Owner) {
         self.add_owned(sort, quad, Some(owner));
     }
@@ -334,12 +344,15 @@ impl Painter {
         list.quads.extend(self.colors.backdrop);
         let start = list.quads.len();
         let items = &self.items;
-        list.extend_from(&self.filters, self.order.iter().map(|&(_, i)| zoomed(items[i as usize].1, pivot, z)).map(|mut q| {
-            if tint != WHITE && q.blend != Blend::Add {
+        let quads = self.order.iter().map(|&(_, i)| {
+            let i = i as usize;
+            let mut q = zoomed(items[i].1, pivot, z);
+            if tint != WHITE && q.blend != Blend::Add && self.surfaces[i] != Surface::HIGHLIGHT {
                 q.color = dyed(q.color, tint);
             }
             q
-        }));
+        });
+        list.extend_from(&self.filters, quads);
         self.room_lights.gather(shown.filter(|_| !proxied));
         self.scene.lighting = self.room_lights.lighting();
         self.scene.grade = self.room_lights.grade();
@@ -521,6 +534,21 @@ mod tests {
         painter.finish(&mut list, [0.0, 0.0], 1.0, None);
         let (white, red) = ([255; 4], [255, 0, 0, 255]);
         assert_eq!(list.quads.iter().map(|quad| quad.color).collect::<Vec<_>>(), [white, red, white, white, red]);
+    }
+
+    #[test]
+    fn keeping_furniture_lights_spares_only_the_highlight_from_the_room_tint() {
+        let mut painter = Painter::default();
+        painter.set_colors(RoomColors { sprites: 0x7E7E7E, keep_highlights: true, ..RoomColors::default() });
+        painter.set_dye(0xFF0000);
+        painter.push(1.0, quad(0.0));
+        painter.push_highlight(3.0, quad(1.0).tint(WHITE, 128));
+        painter.push_undyed(2.0, quad(2.0));
+        painter.push(0.0, quad(3.0).blend(Blend::Add));
+        let mut list = DrawList::default();
+        painter.finish(&mut list, [0.0; 2], 1.0, None);
+        let colors: Vec<_> = list.quads.iter().map(|q| q.color).collect();
+        assert_eq!(colors, [[255, 255, 255, 128], [126, 126, 126, 255], [126, 0, 0, 255], [255; 4]]);
     }
 
     #[test]

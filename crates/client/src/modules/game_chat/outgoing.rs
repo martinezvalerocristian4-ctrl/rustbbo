@@ -1,6 +1,6 @@
 use proto::messages::UnitKind;
 
-use super::commands::{Completions, commands_like};
+use super::commands::{self, Completions, commands_like};
 use super::incoming::strip_entities;
 use super::mode;
 use super::typing::Draft;
@@ -64,6 +64,11 @@ fn with_modes<T>(ctx: &Ctx, f: impl FnOnce(&mode::Modes) -> T) -> T {
     f(&mode::Modes { whisper: &whisper, shout: &shout, speak: &speak })
 }
 
+pub fn split(ctx: &Ctx, line: &str, shift: bool) -> mode::Outgoing {
+    let selected = commands::caller(ctx).selected;
+    with_modes(ctx, |m| m.split(line, shift, selected.as_deref()))
+}
+
 pub fn start_whisper(ctx: &mut Ctx, name: &str) {
     let prefix = with_modes(ctx, |m| m.whisper_prefix(name));
     write(ctx, prefix);
@@ -81,7 +86,7 @@ pub(super) fn draft(ctx: &Ctx, line: &str) -> Draft {
     with_modes(ctx, |m| m.draft(line))
 }
 
-pub(super) fn write(ctx: &mut Ctx, line: String) {
+pub fn write(ctx: &mut Ctx, line: String) {
     ctx.state.input_selection = ui::edit::Selection::at(line.chars().count());
     ctx.state.input = line;
 }
@@ -113,11 +118,7 @@ impl Chat {
         ctx.emit(Event::Completing(Completions { text, choices }));
     }
 
-    pub(super) fn say(&mut self, ctx: &mut Ctx, text: &str, shift: bool, selected: Option<&str>) {
-        let out = with_modes(ctx, |m| m.split(text, shift, selected));
-        if !out.keep.is_empty() {
-            write(ctx, out.keep);
-        }
+    pub(super) fn say(&mut self, ctx: &mut Ctx, out: mode::Outgoing) {
         if out.text.is_empty() {
             return;
         }

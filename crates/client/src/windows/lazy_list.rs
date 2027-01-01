@@ -13,7 +13,7 @@ pub struct LazyList {
     built: Option<Range<usize>>,
 }
 
-fn gap(height: i32) -> Node {
+pub(crate) fn gap(height: i32) -> Node {
     Node { rect: Rect::new(0, 0, 0, height), params: PARENT_CONTEXT, ..Node::default() }
 }
 

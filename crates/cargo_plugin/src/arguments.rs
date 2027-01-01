@@ -51,6 +51,7 @@ pub const ORDERS: [Order; 8] = [
             ("--after <seconds>", "how long to wait before the picture, for what takes time"),
             ("--to <file.png>", "where to leave the picture, instead of shot.png"),
             LANGUAGE,
+            ("--clean", "only the room and the plugin, without the bars and the notices of the client"),
             ("--keep", "go on with the settings of the last picture, instead of starting anew"),
             CLIENT,
         ],

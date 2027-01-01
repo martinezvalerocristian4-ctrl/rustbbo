@@ -29,6 +29,7 @@ struct View {
 @group(0) @binding(7) var linear: sampler;
 @group(0) @binding(8) var ground: texture_2d<f32>;
 @group(0) @binding(9) var outlines: texture_2d<f32>;
+@group(0) @binding(10) var highlights: texture_2d<f32>;
 
 const HEIGHT: f32 = 0.8164966;
 const SIDE: vec3<f32> = vec3(0.70710678, -0.70710678, 0.0);
@@ -408,7 +409,15 @@ fn grain(p: vec2<i32>) -> f32 {
 @fragment
 fn fs_show(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let pixel = vec2<i32>(floor(pos.xy / view.size.z));
-    let shown = textureLoad(room, vec2<i32>(pos.xy), 0).rgb;
+    var shown = textureLoad(room, vec2<i32>(pos.xy), 0).rgb;
+    var kept = vec4(0.0);
+    if (view.outside.w > 0.0) {
+        kept = textureLoad(highlights, pixel, 0);
+        if (kept.a == 1.0) {
+            return kept;
+        }
+        shown = clamp((shown - kept.rgb) / (1.0 - kept.a), vec3(0.0), vec3(1.0));
+    }
     let p = textureLoad(place, min(pixel, vec2<i32>(textureDimensions(place)) - vec2(1)), 0);
     var color = shown * view.outside.rgb;
     if (p.w != 0.0) {
@@ -434,5 +443,6 @@ fn fs_show(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let edge = length((uv - vec2(0.5)) * vec2(1.0, 0.85)) * 1.6;
     color *= 1.0 - view.grade.w * smoothstep(0.55, 1.35, edge);
     let is_graded = view.tint.w;
-    return vec4(color + vec3(grain(pixel) * is_graded * 0.9 / 255.0), 1.0);
+    color += vec3(grain(pixel) * is_graded * 0.9 / 255.0);
+    return vec4(kept.rgb + clamp(color, vec3(0.0), vec3(1.0)) * (1.0 - kept.a), 1.0);
 }

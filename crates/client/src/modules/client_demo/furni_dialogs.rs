@@ -6,7 +6,7 @@ use proto::messages::{
 use proto::wire::Reader;
 
 use super::room::{DemoRoom, Furni, Sink};
-use super::special::Stuff;
+use super::special::{Stuff, TONER};
 
 pub const DIALOGS: &str = "demo.furni_dialogs";
 pub const HANDLED: [&str; 12] = [
@@ -32,7 +32,6 @@ const AWAY: i32 = -100;
 const SOUTH: i32 = 4;
 const EAST: i32 = 2;
 const DIMMER: &str = "roomdimmer";
-const TONER: &str = "roombg_color";
 const MANNEQUIN: &str = "boutique_mannequin1";
 const OUTFIT: &str = "ch-255-82.lg-3216-110.sh-3115-92-62.wa-2001-62";
 const OWN_FIGURE: &str = "ch-3030-82.lg-275-1408.sh-295-62";
@@ -258,10 +257,15 @@ impl DemoFurniDialogs {
             }
             "OpenMysteryTrophy" => OpenMysteryTrophy::parse(r).map_or(Ok(()), |open| room.pickup(out, open.furni_id)),
             "RecolorFurniture" => {
-                let Ok(RecolorFurniture { furni_id, color, .. }) = RecolorFurniture::parse(r) else { return Ok(()) };
+                let Ok(RecolorFurniture { furni_id, scope, color }) = RecolorFurniture::parse(r) else { return Ok(()) };
                 let [_, red, green, blue] = color.to_be_bytes().map(i16::from);
+                let painted = room.recolor(furni_id, scope, [red, green, blue]);
                 out.send("FurniRecolorUpdate", |w| {
-                    w.int(1).int(1).int(furni_id).short(red).short(green).short(blue);
+                    w.int(1).int(painted.len() as i32);
+                    painted.iter().for_each(|id| {
+                        w.int(*id);
+                    });
+                    w.short(red).short(green).short(blue);
                 })
             }
             "GetBadgeInfo" => {

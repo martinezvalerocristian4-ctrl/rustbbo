@@ -7,6 +7,7 @@ use ui::window::{Frame, Window};
 use super::activity::{self, Activities};
 use super::added;
 use crate::additions::{BarPlan, Entry, MenuAdditions, MenuEntry, MenuOwner};
+use crate::windows::lazy_list;
 
 pub const TOOLS_WIDTH: i32 = 150;
 const TAB_WIDTH: i32 = 127;
@@ -22,6 +23,7 @@ const FIND_ICON: &str = "find_friends_icon_png";
 const FIND_HIDDEN: [&str; 3] = ["text", "spacer", "button"];
 const FIND_EXPANDED_HEIGHT: i32 = 164;
 const CONTROLS_X: i32 = 30;
+const NOTIFICATION_GAP: i32 = 3;
 const FACEBOOK_ICON: &str = "fb_icon_small_png";
 const LEFT_PAGE: &str = "button_left_page";
 const RIGHT_PAGE: &str = "button_right_page";
@@ -281,7 +283,11 @@ impl FriendBar {
                     }
                     pieces.children.push(piece);
                 }
+                let start = pieces.children.len();
                 pieces.children.extend(friend.activities.iter().map(|activity| activity::piece(message, activity, gamedata)));
+                if pieces.children.len() > start {
+                    pieces.children.push(lazy_list::gap(NOTIFICATION_GAP));
+                }
                 let mut piece = controls.clone();
                 piece.name = "controls".into();
                 if let Some(n) = piece.find_mut("btn_visit") {
@@ -290,12 +296,6 @@ impl FriendBar {
                 piece.rect.x = CONTROLS_X;
                 added::add_buttons(&mut piece, &self.buttons);
                 pieces.children.push(piece);
-                self.window.arrange();
-                let height = self.window.root.find(&tab.node_name()).and_then(|n| n.find("pieces")).map_or(TAB_HEIGHT, |p| p.rect.h);
-                if let Some(node) = self.window.root.find_mut(&tab.node_name()) {
-                    node.rect.h = height;
-                    node.rect.y = TAB_HEIGHT - height;
-                }
             }
             (Tab::Find(_), _) => {
                 for name in FIND_HIDDEN {
@@ -308,6 +308,16 @@ impl FriendBar {
         }
         self.window.arrange();
         self.fit_finds(Some(tab));
+    }
+
+    pub fn fit_friend(&mut self) {
+        if let Some(tab @ Tab::Friend(_)) = self.selected
+            && let Some(node) = self.window.node_mut(&tab.node_name())
+            && let Some(pieces) = node.find("pieces")
+        {
+            node.rect.h = pieces.rect.h;
+            node.rect.y = TAB_HEIGHT - node.rect.h;
+        }
     }
 
     fn fit_finds(&mut self, expanded: Option<Tab>) {
@@ -465,16 +475,47 @@ mod tests {
         assert_eq!(height(&bar, 2), Some((0, TAB_HEIGHT)));
     }
 
-    #[test]
-    fn the_arrows_turn_a_whole_page_and_the_last_one_is_full() {
-        let friend = |id: i32| BarFriend {
+    fn friend(id: i32) -> BarFriend {
+        BarFriend {
             id,
             name: String::new(),
             real_name: String::new(),
             allow_follow: false,
             figure: Vec::new(),
             activities: Activities::default(),
-        };
+        }
+    }
+
+    #[test]
+    fn the_actions_stay_in_place_when_a_notification_wraps() {
+        use proto::messages::{FriendActivity, FriendNotification};
+
+        let mut views = templates();
+        let pieces = named("pieces", "itemlist", 35, vec![named("header", "region", 35, vec![])]);
+        views.friend = named("frame", "border", TAB_HEIGHT, vec![pieces]);
+        views.controls = named("controls", "container", 35, vec![]);
+        let mut bar = FriendBar::new(views);
+        let mut online = friend(1);
+        online.activities.add(FriendNotification { friend_id: 1, activity: FriendActivity::Quest, message: "x".into() }, 0.0);
+        bar.selected = Some(Tab::Friend(1));
+        bar.rebuild(&[online], 1000, &gamedata(), &named("message", "container", 37, vec![]));
+
+        for height in [37, 50, 37] {
+            bar.window.node_mut("message").unwrap().rect.h = height;
+            bar.window.arrange();
+            bar.fit_friend();
+            let card = bar.window.rect_of("friend_1").unwrap();
+            assert_eq!(card.h, 35 + height + 3 + 35);
+            assert_eq!(card.y + card.h, TAB_HEIGHT);
+            let message = bar.window.rect_of("message").unwrap();
+            let actions = bar.window.rect_of("controls").unwrap();
+            assert_eq!(actions.y - (message.y + message.h), 3);
+            assert_eq!(actions.y, TAB_HEIGHT - 35);
+        }
+    }
+
+    #[test]
+    fn the_arrows_turn_a_whole_page_and_the_last_one_is_full() {
         let friends: Vec<BarFriend> = (1..=9).map(friend).collect();
         let mut bar = FriendBar::new(templates());
         let mut shown = |page: Option<Page>| {

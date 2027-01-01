@@ -86,16 +86,24 @@ pub fn pet_info(out: &mut impl Sink, id: i32) -> Result<(), String> {
 }
 
 pub fn enter_room(out: &mut impl Sink) -> Result<(), String> {
+    enter(out, &ROOM_PETS)
+}
+
+pub fn enter_first(out: &mut impl Sink) -> Result<(), String> {
+    enter(out, &ROOM_PETS[..1])
+}
+
+fn enter(out: &mut impl Sink, pets: &[RoomPetSpec]) -> Result<(), String> {
     out.send("Users", |w| {
-        w.int(ROOM_PETS.len() as i32);
-        for p in &ROOM_PETS {
+        w.int(pets.len() as i32);
+        for p in pets {
             w.int(p.id).str(p.name).str("").str(p.figure).int(p.index).int(p.at.0).int(p.at.1).str("0.0").int(p.dir).int(2);
             w.int(0).int(p.owner.0).str(p.owner.1).int(0).bool(p.saddle).bool(false).bool(false).bool(false).bool(false).bool(false).int(p.level).str("");
         }
     })?;
     out.send("UserUpdate", |w| {
-        w.int(ROOM_PETS.len() as i32);
-        for p in &ROOM_PETS {
+        w.int(pets.len() as i32);
+        for p in pets {
             w.int(p.index).int(p.at.0).int(p.at.1).str("0.0").int(p.dir).int(p.dir).int(0).str(p.status).int(0);
         }
     })

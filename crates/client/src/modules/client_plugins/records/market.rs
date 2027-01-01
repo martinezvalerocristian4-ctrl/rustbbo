@@ -1,14 +1,18 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use platform::clock::Instant;
 use plugins::events::{Event, MarketFound, MarketPrices, MarketSales};
 use plugins::market::{MarketDay, MarketOffer, MarketOrder, MarketSearch, Sale, SaleState};
 use plugins::room::FurniClass;
-use proto::messages::{GetMarketplaceOffers, MarketplaceItemStats, MarketplaceOffers, MarketplaceOwnOffers, OfferItem, OfferSource};
+use proto::messages::{
+    GetMarketplaceItemStats, GetMarketplaceOffers, MarketplaceItemStats, MarketplaceOffers, MarketplaceOwnOffers, OfferItem, OfferSource,
+};
 use proto::wire::{Reader, WireResult};
 
 use super::about;
 use crate::host::State;
+use crate::modules::client_plugins::answers::PATIENCE;
 use crate::modules::client_plugins::desk::things::{class_with_type, poster_code};
 
 const FOUND: &str = "MarketPlaceOffers";
@@ -51,24 +55,37 @@ pub fn request(search: &MarketSearch) -> GetMarketplaceOffers {
     }
 }
 
+pub fn about_prices(asked: &GetMarketplaceItemStats) -> i32 {
+    about(&(asked.category, asked.type_id, &asked.extra))
+}
+
 fn search_of(request: GetMarketplaceOffers) -> MarketSearch {
     let price = |price: i32| Some(price).filter(|price| *price > ANY_PRICE);
     let order = MarketOrder::ALL.iter().copied().find(|&order| sort(order) == request.sort).unwrap_or(MarketOrder::Cheap);
     MarketSearch { name: request.query, least: price(request.min_price), most: price(request.max_price), order }
 }
 
+fn poster_of(extra: &str) -> String {
+    extra.parse().map(poster_code).unwrap_or_default()
+}
+
 fn sold(state: &State, type_id: i32, item: &OfferItem) -> FurniClass {
-    let poster = item.extra().parse().map(poster_code).unwrap_or_default();
-    class_with_type(state, type_id, is_wall(item), &poster)
+    class_with_type(state, type_id, is_wall(item), &poster_of(item.extra()))
 }
 
 fn is_wall(item: &OfferItem) -> bool {
     matches!(item, OfferItem::Wall { .. })
 }
 
+struct PosterAsked {
+    prices: GetMarketplaceItemStats,
+    at: Instant,
+}
+
 #[derive(Default)]
 pub struct Market {
     searches: VecDeque<MarketSearch>,
+    posters: VecDeque<PosterAsked>,
     sales: VecDeque<i32>,
 }
 
@@ -87,10 +104,23 @@ impl Market {
     pub fn sent(&mut self, name: &str, r: &mut Reader) -> WireResult<()> {
         match name {
             "GetMarketplaceOffers" => queue(&mut self.searches, search_of(GetMarketplaceOffers::parse(r)?)),
+            "GetMarketplaceItemStats" => {
+                let prices = GetMarketplaceItemStats::parse(r)?;
+                if prices.extra.is_some() {
+                    queue(&mut self.posters, PosterAsked { prices, at: Instant::now() });
+                }
+            }
             "GetMarketplaceOwnOffers" => queue(&mut self.sales, r.int()?),
             _ => {}
         }
         Ok(())
+    }
+
+    fn asked_for(&mut self, category: i32, type_id: i32) -> GetMarketplaceItemStats {
+        self.posters.retain(|asked| asked.at.elapsed().as_secs_f64() < PATIENCE);
+        let first = self.posters.iter().position(|asked| (asked.prices.category, asked.prices.type_id) == (category, type_id));
+        let asked = first.and_then(|first| self.posters.remove(first));
+        asked.map_or(GetMarketplaceItemStats { category, type_id, extra: None }, |asked| asked.prices)
     }
 
     pub fn answer(&mut self, state: &State, name: &str, r: &mut Reader) -> WireResult<Option<(i32, Event)>> {
@@ -107,11 +137,13 @@ impl Market {
             "MarketplaceItemStats" => {
                 let stats = MarketplaceItemStats::parse(r)?;
                 let Some((category, type_id)) = stats.furni else { return Ok(None) };
-                let is_wall = category == proto::messages::GetMarketplaceItemStats::WALL;
-                let FurniClass { name, code: class, .. } = class_with_type(state, type_id, is_wall, "");
+                let asked = self.asked_for(category, type_id);
+                let poster = asked.extra.as_deref().map(poster_of).unwrap_or_default();
+                let is_wall = category == GetMarketplaceItemStats::WALL;
+                let FurniClass { name, code: class, .. } = class_with_type(state, type_id, is_wall, &poster);
                 let days = stats.history.iter().map(|&(day, average, sold)| MarketDay { ago: day.saturating_abs(), average, sold });
                 let (average, lowest, offers) = (stats.average_price, stats.lowest_current_price, stats.offer_count);
-                Some((about(&(category, type_id)), MarketPrices { name, class, average, lowest, offers, days: days.collect() }.into()))
+                Some((about_prices(&asked), MarketPrices { name, class, average, lowest, offers, days: days.collect() }.into()))
             }
             SALES => {
                 let Some(category) = self.sales.pop_front() else { return Ok(None) };
@@ -155,6 +187,29 @@ mod tests {
             assert_eq!(next(), Some((about(&search), MarketFound { search, offers: Vec::new() }.into())));
         }
         assert_eq!(next(), None);
+    }
+
+    #[test]
+    fn the_prices_of_each_poster_are_of_the_one_that_was_asked_for() {
+        const POSTERS: i32 = 4001;
+        let state = Engine::new(Settings::default(), |_| {}).state;
+        let mut market = Market::default();
+        let asked = |type_id, extra: Option<&str>| GetMarketplaceItemStats { category: 2, type_id, extra: extra.map(str::to_owned) };
+        let all = [asked(POSTERS, Some("5")), asked(4002, None), asked(POSTERS, Some("2003"))];
+        for prices in &all {
+            let body = body_of(|w| prices.write(w));
+            market.sent("GetMarketplaceItemStats", &mut Reader::new(&body)).expect("a message");
+        }
+        let mut answer = |type_id| {
+            let body = body_of(|w| MarketplaceItemStats { furni: Some((2, type_id)), ..MarketplaceItemStats::default() }.write(w));
+            let found = market.answer(&state, "MarketplaceItemStats", &mut Reader::new(&body)).expect("a message");
+            let (about, Event::MarketPrices(prices)) = found.expect("the prices") else { panic!("another event") };
+            (about, prices.class)
+        };
+        assert_eq!(answer(POSTERS), (about_prices(&all[0]), "poster5".into()));
+        assert_eq!(answer(4002), (about_prices(&all[1]), String::new()));
+        assert_eq!(answer(POSTERS), (about_prices(&all[2]), "poster2003".into()));
+        assert_eq!(answer(POSTERS), (about_prices(&asked(POSTERS, None)), String::new()), "nobody asked for this one");
     }
 
     #[test]

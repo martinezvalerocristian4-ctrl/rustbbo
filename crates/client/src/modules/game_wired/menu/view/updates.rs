@@ -105,7 +105,8 @@ impl View {
     }
 
     pub fn holders(&mut self, env: &mut Env, holders: VariableHolders) {
-        if let Some(OverviewAction::TooManyHolders) = self.overview.on_holders(env, holders, self.viewing) {
+        let viewing = self.viewing_tab() == Some(TabId::Overview);
+        if let Some(OverviewAction::TooManyHolders) = self.overview.on_holders(env, holders, viewing) {
             let text = env.loc("wiredmenu.variable_overview.highlight.error.too_many");
             notify(env, text, NOTIFICATION_ICON, None);
             with_tab!(self, TabId::Overview, |n| self.overview.stop_highlight(env, n));
@@ -130,7 +131,7 @@ impl View {
     }
 
     pub fn update(&mut self, env: &mut Env) {
-        let Some(tab) = self.active.filter(|_| self.viewing) else { return };
+        let Some(tab) = self.viewing_tab() else { return };
         match tab {
             TabId::Monitor => with_tab!(self, tab, |n| self.monitor.update(env, n)),
             TabId::Overview => {
@@ -153,5 +154,49 @@ impl View {
         if self.active == Some(TabId::Settings) {
             with_tab!(self, TabId::Settings, |n| self.settings.update_preferences(env, n));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ui::layout::Node;
+
+    use super::*;
+    use crate::engine::Engine;
+    use crate::host::{Ctx, Settings};
+    use crate::modules::game_wired::menu::NAME;
+    use crate::modules::game_wired::menu::bubbles::Holder;
+    use crate::modules::game_wired::variables::TARGET_FURNI;
+
+    #[test]
+    fn late_holders_cannot_restore_highlights_after_leaving_overview() {
+        let mut engine = Engine::new(Settings::default(), |_| {});
+        let mut ctx = Ctx { state: &mut engine.state, bus: &mut engine.modules.bus, module: NAME };
+        let mut env = Env::new(&mut ctx, jiff::tz::TimeZone::UTC);
+        let root = Node { name: TabId::Overview.container().into(), ..Node::default() };
+        let mut view = View::new(&root, &Node::default(), &Node::default(), &mut env).unwrap();
+        let variable = WiredVariable { id: "score".into(), target: TARGET_FURNI, has_value: true, ..Default::default() };
+        let reply = |value| VariableHolders { variable: variable.clone(), holders: vec![(7, value)] };
+
+        view.select_tab(&mut env, TabId::Overview);
+        view.show(&mut env);
+        view.variables(&mut env, Listener::Overview, std::slice::from_ref(&variable));
+        view.overview.click(&mut env, &mut view.window.root, "highlight_holders_button");
+        view.holders(&mut env, reply(1));
+        assert!(view.highlights().0.floor.contains(&7));
+
+        view.select_tab(&mut env, TabId::Inspection);
+        assert_eq!(view.highlights(), Default::default());
+        view.holders(&mut env, reply(2));
+        assert_eq!(view.highlights(), Default::default());
+
+        view.select_tab(&mut env, TabId::Overview);
+        view.variables(&mut env, Listener::Overview, std::slice::from_ref(&variable));
+        view.holders(&mut env, reply(3));
+        assert_eq!(view.highlights().1, [(Holder::Floor(7), "3".into())]);
+
+        view.hide(&mut env);
+        view.holders(&mut env, reply(4));
+        assert_eq!(view.highlights(), Default::default());
     }
 }

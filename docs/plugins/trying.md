@@ -264,10 +264,12 @@ The [reference](reference/testing.md) has everything the pretend client can do.
 ```
 cargo plugin shot
 cargo plugin shot "enter Pip" ":night-light" --to night.png
+cargo plugin shot --clean ":night-light" --to pictures/2-night.png
 ```
 
 The first one takes a picture of the window of your plugin. The second one does those things in the demo room and takes a
-picture of all of it.
+picture of all of it. The third one is for the pictures of the shop: it leaves out the bars, the purse and the notices of the
+client, and the room is a simple one, with a few furni, some people, a bot and a pet.
 
 | | |
 |---|---|
@@ -276,6 +278,7 @@ picture of all of it.
 | `--after 5` | waits five seconds before the picture, for what takes time |
 | `--language es` | the language of the hotel |
 | `--to night.png` | where to leave it |
+| `--clean` | only the room and your plugin. Without anything to do, it shows its window over the room |
 
 A panel of a user or a furni is shown over somebody of the room. To choose whom:
 `cargo plugin shot --window card "enter Pip" "select Pip"`.

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use client::engine::Engine;
 use client::engine::keybinds;
 use client::engine::options::GraphicsApi;
-use client::host::{Event, Exit, Settings};
+use client::host::{Event, Exit, News, Settings, Stage};
 use client::modules;
 use client::modules::client_login::deeplink;
 use client::modules::client_plugins::{self, manager::handed};
@@ -131,6 +131,7 @@ fn options() -> Result<Options, String> {
         room_level: None,
         steps: Vec::new(),
     };
+    let mut tells_news = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -156,6 +157,8 @@ fn options() -> Result<Options, String> {
                 }
             }
             "--demo" => settings.demo = true,
+            "--news" => tells_news = true,
+            "--without-interface" => settings.stage = Stage::WithoutInterface,
             "--login" => settings.ask_ticket = true,
             "--no-cache" => settings.cache_dir = None,
             "--plugins" => {
@@ -211,6 +214,7 @@ fn options() -> Result<Options, String> {
             other => return Err(format!("{other} is not known: --help says what there is")),
         }
     }
+    settings.news = if settings.demo && !tells_news { News::Kept } else { News::Told };
     o.settings = settings;
     Ok(o)
 }

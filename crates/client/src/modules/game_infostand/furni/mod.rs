@@ -143,7 +143,7 @@ impl FurniStand {
             }
             Event::Click { x, y } => {
                 let Some(window) = &self.window else { return };
-                if window.lets_clicks_through && !ctx.state.over_ui(x, y) {
+                if !ctx.state.over_ui(x, y) {
                     return;
                 }
                 let Some(path) = window.hit(x as i32, y as i32) else { return };
@@ -283,7 +283,6 @@ impl FurniStand {
         });
         state.hud.infostand = Some(place(window, &state.screen));
         added::give(window, &mut state.additions.stand);
-        window.lets_clicks_through = state.placing.is_some();
         if let Some(image) = window.rect_of(IMAGE).filter(|_| !self.quads.is_empty()) {
             let (dx, dy) = ((image.x + image.w / 2) as f32, (image.y + image.h / 2) as f32);
             let clip = render::Clip::Rect { x: image.x as f32, y: image.y as f32, w: image.w as f32, h: image.h as f32 };

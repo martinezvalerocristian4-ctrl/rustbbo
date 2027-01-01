@@ -253,6 +253,30 @@ mod tests {
     }
 
     #[test]
+    fn highlights_keep_their_color_and_are_covered_by_nearer_sprites() {
+        let Some(mut renderer) = headless() else { return };
+        let solid = |x, w, rgb, alpha| Quad::sprite(renderer.white(), x, 0.0, false).scaled(w, 32.0).tint(rgb, alpha);
+        let mut list = DrawList::default();
+        list.push(solid(0.0, 32.0, 0x0000FF, 255));
+        list.push(solid(0.0, 8.0, 0xFF0000, 255));
+        list.push(solid(8.0, 24.0, 0xFF0000, 128));
+        list.push(solid(16.0, 8.0, 0x00FF00, 128));
+        list.push(solid(24.0, 8.0, 0x00FF00, 255));
+        let floor = Surface::floor([0.0; 3]);
+        list.scene.quads = 0..5;
+        list.scene.filter = lit(0.25);
+        list.scene.surfaces = vec![floor, Surface::HIGHLIGHT, Surface::HIGHLIGHT, floor, floor];
+        let rgba = renderer.render_to_rgba((32, 32), 1, &list);
+        for (x, expected) in [(4, [255, 0, 0]), (12, [128, 0, 32]), (20, [64, 32, 16]), (28, [0, 64, 0])] {
+            let actual = pixel(&rgba, x, 16);
+            assert!(actual.into_iter().zip(expected).all(|(a, b)| a.abs_diff(b) <= 1), "{x}: {actual:?}");
+        }
+        list.scene.surfaces.fill(floor);
+        let rgba = renderer.render_to_rgba((32, 32), 1, &list);
+        assert!(pixel(&rgba, 4, 16)[0].abs_diff(64) <= 1);
+    }
+
+    #[test]
     fn a_lamp_lights_the_floor_around_it_and_nothing_else() {
         let Some(mut renderer) = headless() else { return };
         let mut list = scene(&renderer, lit(0.25));

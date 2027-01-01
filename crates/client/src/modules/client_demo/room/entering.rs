@@ -1,7 +1,7 @@
 use proto::messages::{FurnitureLabel, LabelEntry, WiredEnvironment, WiredHighlight, WiredTransparency, WiredVisualizationState};
 use proto::wire::Writer;
 
-use super::layout::{DOOR, DOORBELL_VISITORS};
+use super::layout::DOORBELL_VISITORS;
 use super::walking::Posture;
 use super::wired_dialogs::WIRED_UI_FURNI;
 use super::{DemoRoom, Sink};
@@ -24,7 +24,7 @@ pub fn unit(w: &mut Writer, u: UnitSpec) {
 }
 
 impl DemoRoom {
-    fn hang(&self, out: &mut impl Sink) -> Result<(), String> {
+    pub(in super::super) fn hang(&self, out: &mut impl Sink) -> Result<(), String> {
         out.send("Items", |w| {
             w.int(1).int(1).str("Demo");
             let hung = || self.wall.iter().enumerate().filter(|(_, (type_id, _, _))| *type_id != super::super::stickies::REMOVED);
@@ -33,6 +33,54 @@ impl DemoRoom {
                 w.str(&(2000 + i).to_string()).int(*type_id).str(at).str(state).int(-1).int(2).int(1);
             }
         })
+    }
+
+    pub(in super::super) fn write_me(&self, w: &mut Writer) {
+        let figure = "hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.sh-295-62";
+        unit(w, UnitSpec { id: 1, name: "Demo", motto: "Rust", figure, index: 0, at: self.me, dir: 2, kind: 1 });
+        w.str("M")
+            .int(super::super::groups::DEMO_GROUP_ID)
+            .int(0)
+            .str(super::super::groups::DEMO_GROUP_NAME)
+            .str("")
+            .int(0)
+            .bool(false)
+            .str("")
+            .str("")
+            .int(0)
+            .int(-1)
+            .int(1);
+    }
+
+    pub(in super::super) fn write_bot(&self, w: &mut Writer) {
+        let figure = "hr-890-42.hd-600-1.ch-635-73.lg-716-66.sh-735-68";
+        unit(w, UnitSpec { id: -2, name: "Bot", motto: "beep", figure, index: 1, at: (9, 8), dir: 2, kind: 3 });
+    }
+
+    pub(in super::super) fn write_alma(&self, w: &mut Writer) {
+        let figure = "hr-3090-45.hd-600-10.ch-665-92.lg-700-110.sh-725-62";
+        unit(
+            w,
+            UnitSpec {
+                id: 2,
+                name: "Alma",
+                motto: "Un lema largo que ocupa las dos lineas",
+                figure,
+                index: 2,
+                at: (11, 4),
+                dir: 6,
+                kind: 1,
+            },
+        );
+        w.str("F").int(0).int(0).str("").str("").int(0).bool(false).str("").str("").int(0).int(-1).int(0);
+    }
+
+    pub(in super::super) fn write_ruth(&self, w: &mut Writer) {
+        let figure = "hr-515-33.hd-600-1.ch-635-70.lg-716-66.sh-735-68.cc-6573-73-90.ha-1003-88";
+        unit(w, UnitSpec { id: 3, name: "Ruth", motto: "robe", figure, index: 5, at: (12, 4), dir: 2, kind: 1 });
+        w.str("F").int(0).int(0).str("").str("").int(0).bool(false).str("");
+        super::super::collectibles::write_worn(w, &self.worn_sets);
+        w.int(-1).int(0);
     }
 
     pub fn ring_doorbell(&self, out: &mut impl Sink) -> Result<(), String> {
@@ -48,7 +96,7 @@ impl DemoRoom {
     }
 
     pub fn enter(&mut self, out: &mut impl Sink) -> Result<(), String> {
-        self.me = DOOR;
+        self.me = self.start;
         self.path.clear();
         self.posture = Posture::Stand;
         out.send("OpenConnection", |w| {
@@ -91,6 +139,10 @@ impl DemoRoom {
                 Self::object(w, i, f);
             }
         })?;
+        if self.is_posed {
+            super::super::posed::visit(self, out)?;
+            return self.status(out, None);
+        }
         if self.quiet {
             self.crowd.enter_alone(out, self.me)?;
             if self.is_lit {
@@ -105,42 +157,10 @@ impl DemoRoom {
         self.hang(out)?;
         out.send("Users", |w| {
             w.int(6);
-            let figure = "hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.sh-295-62";
-            unit(w, UnitSpec { id: 1, name: "Demo", motto: "Rust", figure, index: 0, at: self.me, dir: 2, kind: 1 });
-            w.str("M")
-                .int(super::super::groups::DEMO_GROUP_ID)
-                .int(0)
-                .str(super::super::groups::DEMO_GROUP_NAME)
-                .str("")
-                .int(0)
-                .bool(false)
-                .str("")
-                .str("")
-                .int(0)
-                .int(-1)
-                .int(1);
-            let figure = "hr-890-42.hd-600-1.ch-635-73.lg-716-66.sh-735-68";
-            unit(w, UnitSpec { id: -2, name: "Bot", motto: "beep", figure, index: 1, at: (9, 8), dir: 2, kind: 3 });
-            let figure = "hr-3090-45.hd-600-10.ch-665-92.lg-700-110.sh-725-62";
-            unit(
-                w,
-                UnitSpec {
-                    id: 2,
-                    name: "Alma",
-                    motto: "Un lema largo que ocupa las dos lineas",
-                    figure,
-                    index: 2,
-                    at: (11, 4),
-                    dir: 6,
-                    kind: 1,
-                },
-            );
-            w.str("F").int(0).int(0).str("").str("").int(0).bool(false).str("").str("").int(0).int(-1).int(0);
-            let figure = "hr-515-33.hd-600-1.ch-635-70.lg-716-66.sh-735-68.cc-6573-73-90.ha-1003-88";
-            unit(w, UnitSpec { id: 3, name: "Ruth", motto: "robe", figure, index: 5, at: (12, 4), dir: 2, kind: 1 });
-            w.str("F").int(0).int(0).str("").str("").int(0).bool(false).str("");
-            super::super::collectibles::write_worn(w, &self.worn_sets);
-            w.int(-1).int(0);
+            self.write_me(w);
+            self.write_bot(w);
+            self.write_alma(w);
+            self.write_ruth(w);
             let figure = "hr-100-61.hd-190-1.ch-215-66.lg-275-82.sh-290-80";
             unit(
                 w,

@@ -66,7 +66,8 @@ chat = { en = "To start when somebody says that there is tea" }
 
 [Writing the texts of the interface](../writing.md) helps with the description, the settings and the notices of your plugin.
 
-`cargo plugin shot --to pictures/window.png` takes a picture. The day of each version is written when it is published.
+`cargo plugin shot --to pictures/1-window.png` takes a picture of the window, and `cargo plugin shot --clean` one of the room and
+the plugin [without the rest of the client](trying.md#a-picture). The day of each version is written when it is published.
 
 You do not write how it is used: its page says it from your windows, keys, commands and menus, with the `///` line of each
 method.
@@ -82,7 +83,7 @@ The client has a list of plugins that players install with a click. All of them 
    ones.
 4. Open a pull request: the page of GitHub where you offer your change and we talk about it.
 
-A person reads the code. They look at six things:
+A person reads the code. They look at seven things:
 
 - It does what it says.
 - It asks for what it needs and nothing else, and the reasons it gives are true.
@@ -90,8 +91,10 @@ A person reads the code. They look at six things:
   [`automation`](asking.md#in-the-name-of-the-player), with a reason that says what it repeats and how it is stopped.
 - It does not get things for free.
 - It is yours, and so are its pictures, or you may share them and say where they come from.
-- It can be read: the code in English, with the names, the comments and the files, few dependencies, and no `build.rs`, which is a
+- It can be read: the code in English, with the names and the files, few dependencies, and no `build.rs`, which is a
   program that would run in our computer while yours is built. The texts of the player can be in any language, in `texts/`.
+- It has no comments: the names, the types and the tests say what the code does. The line with `///` of a command, a key, a menu or a
+  `#[tool]` is not one, because the player or the AI reads it.
 
 Once it is accepted it is built from that code, never from a file you send. The list is signed, and the client only
 installs what matches it.

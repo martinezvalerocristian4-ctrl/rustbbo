@@ -81,6 +81,34 @@ fn a_window_that_lets_clicks_through_keeps_only_its_buttons() {
 }
 
 #[test]
+fn controls_can_pass_the_wheel_to_the_room_without_passing_clicks() {
+    let mut w = Window::new(Layout::parse(XML, |_| None).unwrap().root);
+    w.origin = (300, 400);
+    w.lets_clicks_through = true;
+    let mut frame = Frame::default();
+    frame.begin();
+    w.claim(&mut frame, 0..0);
+    frame.end();
+    assert!(frame.blocks_room_wheel(310, 415));
+    assert!(!frame.blocks_room_wheel(310, 590));
+
+    w.controls_let_wheel_through = true;
+    frame.begin();
+    w.claim(&mut frame, 0..0);
+    frame.end();
+    assert!(frame.covers(310, 415));
+    assert!(!frame.blocks_room_wheel(310, 415));
+    assert!(!frame.covers(310, 590));
+
+    frame.begin();
+    w.claim(&mut frame, 0..0);
+    frame.claim_rect(Rect::new(305, 410, 10, 10), Pointer::Arrow);
+    frame.end();
+    assert!(frame.blocks_room_wheel(310, 415));
+    assert!(!frame.blocks_room_wheel(330, 415));
+}
+
+#[test]
 fn a_magnified_window_takes_the_clicks_where_it_is_seen() {
     let mut w = Window::new(Layout::parse(XML, |_| None).unwrap().root);
     w.origin = (300, 400);

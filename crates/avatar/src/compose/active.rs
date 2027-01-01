@@ -108,6 +108,16 @@ impl Composer {
         }
     }
 
+    fn shown_actions(&mut self, inputs: &Inputs, pose: Pose) -> Vec<(ActionId, Param)> {
+        self.request_actions(inputs, pose);
+        self.sort_actions(inputs);
+        self.actions.iter().map(|active| (active.action, active.param)).collect()
+    }
+
+    pub fn keeps_actions(&mut self, inputs: &Inputs, before: Pose, now: Pose) -> bool {
+        self.shown_actions(inputs, before) == self.shown_actions(inputs, now)
+    }
+
     pub(super) fn active_body_parts(&mut self, inputs: &Inputs, index: usize) -> [bool; 11] {
         let mut set = [false; 11];
         let active = self.actions[index];

@@ -360,6 +360,10 @@ impl<H: Host> Modules<H> {
         }
     }
 
+    pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.entries.iter().map(|entry| entry.manifest.name)
+    }
+
     pub fn costs(&self) -> impl Iterator<Item = (&'static str, f32)> + '_ {
         self.entries.iter().filter(|e| e.instance.is_some()).map(|e| (e.manifest.name, e.cost))
     }

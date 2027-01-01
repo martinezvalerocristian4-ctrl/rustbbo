@@ -133,7 +133,12 @@ impl Look {
         mut pose: Pose,
         scale: Scale,
     ) {
-        pose.since = if self.is_drawn() && actions(self.pose) == actions(pose) { self.pose.since } else { pose.counter.saturating_sub(1) };
+        let goes_on = self.is_drawn()
+            && (actions(self.pose) == actions(pose) || {
+                let moves = |pose| if matches!(wearer, Wearer::Blocked) { blocked_pose(pose) } else { pose };
+                composer.keeps_actions(&painting.content.inputs_with(painting.effects), moves(self.pose), moves(pose))
+            });
+        pose.since = if goes_on { self.pose.since } else { pose.counter.saturating_sub(1) };
         if self.is_current(pose, scale, painting) {
             return;
         }

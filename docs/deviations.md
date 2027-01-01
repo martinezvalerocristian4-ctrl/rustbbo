@@ -414,10 +414,10 @@ These windows open in the centre the first time instead of at a fixed place:
 - **Reference**: it goes on following the avatar.
 - **Option**: Settings, Room, camera follow.
 
-### Placing something ignores the information windows
+### Clicks through the avatar, pet and bot information windows
 
-- **Here**: while a furni, a pet or a bot is being placed or moved, clicks go through the infostand to the room, except
-  on its buttons.
+- **Here**: clicks pass through these windows to the room only while placing or moving something. The furniture
+  information window always lets clicks through outside its controls and the wheel through everywhere.
 - **Reference**: they always go through, also when nothing is being placed.
 - **Code**: `Window::lets_clicks_through`.
 
@@ -765,6 +765,13 @@ These windows open in the centre the first time instead of at a fixed place:
 
 - **Here**: a click on it opens the games.
 - **Reference**: it does nothing.
+
+### A gap over the buttons of the card of a friend
+
+- **Here**: with notifications in the card, there are 3 pixels between the last one and the buttons, so that the button
+  under the pointer, which goes up, does not step on it.
+- **Reference**: the buttons go right after the last notification.
+- **Code**: `game_friend::bar::strip`, `NOTIFICATION_GAP`.
 
 ### Notifications that grow with their text
 

@@ -46,15 +46,19 @@ fn begins_a_word(name: &str, words: &str) -> bool {
     name.match_indices(words).any(|(at, _)| !name[..at].ends_with(char::is_alphanumeric))
 }
 
+const CODE_MARK: char = '_';
+
 pub fn kinds_with(gamedata: &Gamedata, words: &str, is_wanted: impl Fn(&FurniType) -> bool) -> Vec<FurniClass> {
     let words = words.to_lowercase();
+    let is_code = words.contains(CODE_MARK);
     let mut found: Vec<_> = gamedata
         .furnidata
         .types()
         .filter(|(kind, _)| is_wanted(kind))
         .filter_map(|(kind, on_wall)| {
             let name = kind.name.to_lowercase();
-            name.contains(&words).then(|| (!begins_a_word(&name, &words), kind, on_wall))
+            let is_called = name.contains(&words) || (is_code && kind.classname.starts_with(&words));
+            is_called.then(|| (!begins_a_word(&name, &words), kind, on_wall))
         })
         .collect();
     found.sort_unstable_by_key(|&(is_inside, kind, on_wall)| (is_inside, &kind.name, kind.id, on_wall));
@@ -69,10 +73,14 @@ pub fn poster_code(number: i32) -> String {
     format!("{POSTER}{number}")
 }
 
+pub fn poster_kind<'g>(gamedata: &'g Gamedata, code: &str) -> Option<(&'g FurniType, i32)> {
+    let number = code.strip_prefix(POSTER)?.parse().ok()?;
+    Some((gamedata.furnidata.find_wall(POSTER)?, number))
+}
+
 pub fn poster(gamedata: &Gamedata, code: &str) -> Option<FurniClass> {
-    let number: i32 = code.strip_prefix(POSTER)?.parse().ok()?;
+    let (kind, number) = poster_kind(gamedata, code)?;
     let name = gamedata.texts.get(&format!("poster_{number}_name")).unwrap_or_default();
-    let kind = gamedata.furnidata.find_wall(POSTER)?;
     Some(FurniClass { code: code.to_owned(), name, ..class_of(kind, true) })
 }
 

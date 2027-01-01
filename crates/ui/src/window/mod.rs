@@ -1,5 +1,6 @@
 use crate::arrange::{self, viewport, within};
 pub use self::crossfade::Crossfade;
+use crate::desktop::RoomInput;
 pub use crate::desktop::{Context, Frame, Look, Pointer, Roll, WindowId};
 use crate::expand::{BUTTON_TEXT, HELP_BUTTON, HELP_PAGE, TEXT_GUTTER};
 use crate::layout::Node;
@@ -134,6 +135,7 @@ pub struct Window {
     pub anchored: bool,
     pub visible: bool,
     pub lets_clicks_through: bool,
+    pub controls_let_wheel_through: bool,
     pub context: Context,
     pub added_height: i32,
     pub empty_corner: Option<Rect>,
@@ -156,13 +158,13 @@ pub struct Window {
     travel: Option<Travel>,
 }
 
-fn claim_parts(node: &Node, at: (i32, i32), frame: &mut Frame) {
+fn claim_parts(node: &Node, at: (i32, i32), frame: &mut Frame, room: RoomInput) {
     for child in node.children.iter().filter(|child| child.visible) {
         let rect = Rect::new(at.0 + child.rect.x, at.1 + child.rect.y, child.rect.w, child.rect.h);
         if target::processes_input(child) {
-            frame.claim_rect(rect, Pointer::Hand);
+            frame.claim_part(rect, Pointer::Hand, room);
         } else {
-            claim_parts(child, (rect.x, rect.y), frame);
+            claim_parts(child, (rect.x, rect.y), frame, room);
         }
     }
 }
@@ -183,6 +185,7 @@ impl Window {
             anchored: false,
             visible: true,
             lets_clicks_through: false,
+            controls_let_wheel_through: false,
             context: Context::default(),
             added_height: 0,
             empty_corner: None,
@@ -523,7 +526,8 @@ impl Window {
             frame.helped(self.id, self.help_button());
             if self.lets_clicks_through {
                 frame.open_to_the_room(self.id);
-                claim_parts(&self.root, (self.origin.0 + self.root.rect.x, self.origin.1 + self.root.rect.y), frame);
+                let room = if self.controls_let_wheel_through { RoomInput::Wheel } else { RoomInput::None };
+                claim_parts(&self.root, self.corner(), frame, room);
             }
         }
     }

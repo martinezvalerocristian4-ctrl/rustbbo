@@ -37,7 +37,8 @@ impl Desk<'_, '_> {
     }
 
     fn may_write(&self, line: &str) -> bool {
-        let is_admitted = self.kept.commands.admit(line, &self.kept.reach);
+        let said = game_chat::split(self.ctx, line, false).text;
+        let is_admitted = [line, &said].into_iter().all(|line| self.kept.commands.admit(line, &self.kept.reach));
         if !is_admitted {
             log::warn!("plugin {} does not have the permission of the command it writes", self.package.about.id);
         }

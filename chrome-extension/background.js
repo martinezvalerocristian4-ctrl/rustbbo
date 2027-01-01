@@ -170,6 +170,40 @@ const install_tab_rules = async (tab_id, raw_host) => {
     return { ok: true, host, hotel: hotel_hosts[host] };
 };
 
+const official_tabs_key = "official_tabs";
+
+const read_official_tabs = async () => {
+    const saved = await chrome.storage.session.get({ [official_tabs_key]: {} });
+    return saved[official_tabs_key] || {};
+};
+
+const write_official_tabs = async (tabs) => {
+    await chrome.storage.session.set({ [official_tabs_key]: tabs });
+};
+
+const clear_official_tab = async (tab_id) => {
+    const [, , allow_id] = tab_rule_ids(tab_id);
+    await chrome.declarativeNetRequest.updateSessionRules({
+        removeRuleIds: [allow_id],
+    });
+    const tabs = await read_official_tabs();
+    if (Object.prototype.hasOwnProperty.call(tabs, String(tab_id))) {
+        delete tabs[String(tab_id)];
+        await write_official_tabs(tabs);
+    }
+};
+
+const clear_all_official_tabs = async () => {
+    const rules = await chrome.declarativeNetRequest.getSessionRules();
+    const allow_ids = rules.filter((r) => r.action?.type === "allow").map((r) => r.id);
+    if (allow_ids.length > 0) {
+        await chrome.declarativeNetRequest.updateSessionRules({
+            removeRuleIds: allow_ids,
+        });
+    }
+    await write_official_tabs({});
+};
+
 const allow_official_tab = async (tab_id, raw_host) => {
     const host = canonical_host(raw_host);
     const [, , allow_id] = tab_rule_ids(tab_id);
@@ -190,6 +224,9 @@ const allow_official_tab = async (tab_id, raw_host) => {
             },
         ],
     });
+    const tabs = await read_official_tabs();
+    tabs[String(tab_id)] = "pending";
+    await write_official_tabs(tabs);
     const target = `https://${host}/hotel`;
     const tab = await chrome.tabs.get(tab_id).catch(() => null);
     if (tab && typeof tab.url === "string" && tab.url.startsWith(target)) {
@@ -205,6 +242,28 @@ const drop_tab_rules = async (tab_id) => {
     await chrome.declarativeNetRequest.updateSessionRules({
         removeRuleIds: tab_rule_ids(tab_id),
     });
+    const tabs = await read_official_tabs();
+    if (Object.prototype.hasOwnProperty.call(tabs, String(tab_id))) {
+        delete tabs[String(tab_id)];
+        await write_official_tabs(tabs);
+    }
+};
+
+const sync_official_tab_reload = async (tab_id, status) => {
+    if (typeof tab_id !== "number" || tab_id < 0) return;
+    if (status !== "loading" && status !== "complete") return;
+    const tabs = await read_official_tabs();
+    const key = String(tab_id);
+    const stage = tabs[key];
+    if (!stage) return;
+    if (status === "complete" && stage === "pending") {
+        tabs[key] = "active";
+        await write_official_tabs(tabs);
+        return;
+    }
+    if (status === "loading" && stage === "active") {
+        await clear_official_tab(tab_id);
+    }
 };
 
 const init_extension = async () => {
@@ -223,6 +282,12 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.tabs.onRemoved.addListener((tab_id) => {
     drop_tab_rules(tab_id).catch(() => {});
+});
+
+chrome.tabs.onUpdated.addListener((tab_id, info) => {
+    if (info.status) {
+        sync_official_tab_reload(tab_id, info.status).catch(() => {});
+    }
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -257,6 +322,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         chrome.storage.local
             .set({ enabled })
             .then(() => sync_redirect_rules(enabled))
+            .then(() => (enabled ? clear_all_official_tabs() : undefined))
             .then(() => reply({ ok: true, enabled }))
             .catch((err) => reply({ ok: false, error: String(err) }));
         return true;

@@ -95,6 +95,8 @@ impl FurniStand {
         let layout = if hits.is_some() { &boot.content.ui.crackable_view } else { &boot.content.ui.furni_view };
         let root = music.and_then(|music| music.view(ctx.state)).unwrap_or_else(|| layout.root.clone());
         let mut window = Window::new(root).in_context(Context::Widgets);
+        window.lets_clicks_through = true;
+        window.controls_let_wheel_through = true;
         for name in HIDDEN {
             window.show(name, false);
         }

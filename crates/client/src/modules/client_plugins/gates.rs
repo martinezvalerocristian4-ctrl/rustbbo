@@ -11,6 +11,7 @@ use super::pointing::{self, Typing};
 use super::{records, strides, translate};
 use crate::chat::dress::LineDress;
 use crate::host::{Ctx, Event};
+use crate::modules::game_chat;
 use crate::modules::game_sound::MusicEvent;
 
 impl Plugins {
@@ -28,13 +29,7 @@ impl Plugins {
                 let is_taken = shortcut.is_some_and(|shortcut| self.press_over_a_window(ctx, shortcut) || self.press(ctx, shortcut));
                 !is_taken && self.permits(ctx, event)
             }
-            Event::Text { line, .. } => {
-                let Some((command, words)) = places::command(line) else { return true };
-                if self.workbench.takes(ctx, line) {
-                    return false;
-                }
-                !self.trigger(ctx, &Trigger::Command(command), &Argument::Words(words))
-            }
+            Event::Text { line, .. } => !self.takes_line(ctx, line),
             &mut Event::Click { x, y } if self.takes_click(ctx, x, y) => false,
             Event::LocalChat(_) => {
                 ctx.state.chat_dress.line = LineDress::default();
@@ -67,6 +62,23 @@ impl Plugins {
         }
     }
 
+    fn takes_line(&mut self, ctx: &mut Ctx, line: &str) -> bool {
+        if self.takes_command(ctx, line) {
+            return true;
+        }
+        let said = game_chat::split(ctx, line, false);
+        let is_taken = said.text != line && self.takes_command(ctx, &said.text);
+        if is_taken && !said.keep.is_empty() {
+            game_chat::write(ctx, said.keep);
+        }
+        is_taken
+    }
+
+    fn takes_command(&mut self, ctx: &mut Ctx, line: &str) -> bool {
+        let Some((command, words)) = places::command(line) else { return false };
+        self.workbench.takes(ctx, line) || self.trigger(ctx, &Trigger::Command(command), &Argument::Words(words))
+    }
+
     pub(super) fn admit_packet(&mut self, ctx: &mut Ctx, name: &str, body: &mut Cow<[u8]>) -> bool {
         self.tell_happened(ctx);
         self.scenery.received(name);
@@ -88,7 +100,7 @@ impl Plugins {
             let answer = answer.or_else(|| self.records.borrow_mut().answer(ctx.state, name, body));
             if let Some((about, event)) = answer
                 && self.answer(ctx, about, &event)
-                && !matches!(event.kind(), EventKind::DailyTasks | EventKind::WiredValues | EventKind::Collections)
+                && !matches!(event.kind(), EventKind::DailyTasks | EventKind::WiredValues | EventKind::WiredLoad | EventKind::WiredErrors | EventKind::Collections)
             {
                 return false;
             }

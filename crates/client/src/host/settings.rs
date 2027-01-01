@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
+use super::{News, Stage};
 use crate::engine::options::GraphicsApi;
 
 #[derive(Debug, Clone, Default)]
@@ -12,6 +13,8 @@ pub struct Settings {
     pub gamedata: String,
     pub client_assets: String,
     pub demo: bool,
+    pub news: News,
+    pub stage: Stage,
     pub ask_ticket: bool,
     pub stats: bool,
     pub stats_top: f32,

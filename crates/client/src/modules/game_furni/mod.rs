@@ -167,7 +167,7 @@ impl Module<Client> for FurniLayer {
             Event::UseObject { target, from: actions::UseFrom::Menu } => actions::use_object(ctx, target),
             Event::Confirmed(ConfirmAction::RemoveObject(object)) => ctx.post(&proto::messages::ConfirmedPickup(object)),
             Event::PresentOpening { furni_id } => self.opening_presents.push(furni_id),
-            Event::Wheel { steps, x, y } if steps != 0 && ctx.state.modifiers.none() && !ctx.state.over_ui(x, y) => {
+            Event::Wheel { steps, x, y } if steps != 0 && ctx.state.modifiers.none() && ctx.state.room_gets_wheel(x, y) => {
                 Self::rotate_preview(ctx.state, steps > 0);
             }
             _ => {}

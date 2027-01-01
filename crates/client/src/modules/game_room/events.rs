@@ -24,7 +24,7 @@ impl Room {
             }
             Event::Release { .. } => self.release(ctx),
             Event::Toolbar(ToolbarIcon::MeMenu) => self.camera.reset(),
-            Event::Wheel { x, y, .. } if ctx.state.over_ui(x, y) => {}
+            Event::Wheel { x, y, .. } if !ctx.state.room_gets_wheel(x, y) => {}
             Event::Wheel { .. } | Event::Zoom { .. } if !ctx.state.cinematic.allows_zoom() => {}
             Event::Wheel { steps, x, y } if ctx.state.modifiers.only_ctrl() => {
                 ctx.state.cinematic.zoom_by_hand();

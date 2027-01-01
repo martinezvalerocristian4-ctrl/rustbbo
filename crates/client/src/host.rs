@@ -11,6 +11,7 @@ mod permissions;
 mod placement;
 mod screen;
 mod settings;
+mod stage;
 mod state;
 mod stats;
 mod toolbar;
@@ -30,6 +31,7 @@ pub use permissions::WiredPermissions;
 pub use placement::{CarriedLook, Insert, Placement, PlacingUnit};
 pub use screen::{MAX_ROOM_LEVEL, NORMAL_ROOM_LEVEL, ROOM_ZOOM_SCALES, Screen, Span};
 pub use settings::Settings;
+pub use stage::{News, Stage};
 pub use state::{Boot, Exit, FurniFilters, State};
 pub use parts::{HiddenParts, HudPart, LockedWindow, UnlockedWindows};
 pub use stats::{Adapter, Phase, Stats, TOP_MODULES};
@@ -59,6 +61,7 @@ impl Host for Client {
     fn shows(state: &State, module: &Manifest) -> bool {
         (!state.snow_war.takes_screen() || crate::modules::game_snowwar::is_shown_in_game(module.name))
             && !state.hidden_parts.covers(module.name)
+            && state.settings.stage.shows(module.name)
     }
 
     fn hears(state: &State, module: &Manifest, event: &Event) -> bool {

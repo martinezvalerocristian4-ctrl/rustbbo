@@ -8,7 +8,7 @@ use std::time::Duration;
 use framework::Bus;
 use plugin_host::{About, Machine, Package};
 use plugins::actions::{Action, Argument, Place};
-use plugins::api::{Again, Call, Chat, Clock, FloorEditor, FloorPlan, Notifications, Shop, Sounds, Trade, Volume, Web, Windows};
+use plugins::api::{Again, Ai, Call, Chat, Clock, FloorEditor, FloorPlan, Notifications, Shop, Sounds, Talk, Trade, Volume, Web, Windows};
 use plugins::events::{AlertSource, Click, Event as Heard, EventKind, HotelAlert, KeyPress, ModeratorAlert, UserAway};
 use plugins::guest::native::with_client;
 use plugins::keys::{Key, Shortcut};
@@ -17,6 +17,7 @@ use plugins::objects::{Gender, Look, User};
 use plugins::permission::Permission;
 use plugins::rhythm;
 use plugins::room::{Held, Target};
+use plugins::tools::{Told, ToolSpec};
 use plugins::ui::{CanvasTouch, Change, Gesture, Point, Sight, Touch};
 use plugins::wire;
 use proto::messages::ChangeMotto;
@@ -32,6 +33,7 @@ use super::opened::Opened;
 use super::running::{Cause, Clicked, Running};
 use super::store::Saved;
 use super::{Pace, Plugins};
+use crate::assistant::Assistant as Chosen;
 use crate::engine::Engine;
 use crate::host::{Client, Ctx, Event};
 use crate::modules::game_floor_plan::draft::{Draft, Drawing, Origin};
@@ -393,6 +395,30 @@ fn nobody_takes_the_command_that_opens_the_plugins() {
 }
 
 #[test]
+fn a_command_of_a_plugin_runs_also_while_whispering_and_the_whisper_stays() {
+    let evil = Evil { places: vec![Place::Command("evil".into())], ..Evil::default() };
+    let mut bench = Bench::new(&[("evil", evil)]);
+    let mut admits = |line: &str| {
+        let mut event = Event::Text { line: line.into(), shift: false };
+        let is_admitted = bench.with(|plugins, ctx| framework::Module::admits_event(plugins, ctx, &mut event));
+        (is_admitted, std::mem::take(&mut bench.engine.state.input))
+    };
+    assert_eq!(admits(":tell Pip :evil now"), (false, ":tell Pip ".to_owned()));
+    assert_eq!(admits(":evil now"), (false, String::new()));
+    assert_eq!(admits(":tell Pip evil"), (true, String::new()));
+}
+
+#[test]
+fn a_whisper_does_not_hide_a_command_that_the_plugin_may_not_write() {
+    let lines = [":tell Pip :pickall", ":shout :pickall", ":tell Pip hello"].map(|line| call_of(|| Chat.run(line)));
+    let mut bench = Bench::new(&[("evil", asks(1, lines.to_vec()))]);
+    bench.act();
+    let run: Vec<&str> =
+        bench.events().iter().filter_map(|event| if let Event::Text { line, .. } = event { Some(line.as_str()) } else { None }).collect();
+    assert_eq!(run, [":tell Pip hello"]);
+}
+
+#[test]
 fn a_key_runs_only_the_plugin_that_has_it() {
     let own = Shortcut::new(Key::F6);
     let says = |line: &str| Evil { places: vec![Place::Key(own)], ..asks(1, vec![call_of(|| Chat.run(line))]) };
@@ -549,4 +575,40 @@ fn the_floor_is_only_saved_by_a_click_on_what_the_player_has_seen() {
     assert_eq!(saves(vec![save()], touch(Change::Clicked), Clicked::Nowhere), 0, "the click was somewhere else");
     assert_eq!(saves(vec![save(), save()], touch(Change::Clicked), Clicked::Inside), 1, "once for each click");
     assert_eq!(saves(vec![draw(), save()], touch(Change::Clicked), Clicked::Inside), 0, "the player has not seen it");
+}
+
+fn calls_of(plugin: impl FnOnce()) -> Vec<Call> {
+    let taken = Rc::new(RefCell::new(Vec::new()));
+    let kept = Rc::clone(&taken);
+    let client = move |call| {
+        kept.borrow_mut().push(call);
+        wire::encode(&())
+    };
+    with_client(client, plugin);
+    taken.take()
+}
+
+#[test]
+fn the_ai_of_a_plugin_does_what_others_notice_only_when_it_is_automated() {
+    let tool = ToolSpec { name: "greet".into(), help: "Says hello".into(), schema: "{}".into() };
+    let talk = || {
+        let mut talk = Talk::new("").say("greet");
+        talk.tools.push(tool.clone());
+        talk
+    };
+    let said = |begin: Vec<Call>| {
+        let calls = [begin, vec![call_of(|| Chat.run("hello"))]].concat();
+        let mut bench = Bench::new(&[("evil", Evil { answer: Some(Output::Told(Told::Fine("done".into()))), ..asks(1, calls) })]);
+        bench.engine.state.assistant = Chosen::rehearsing(None);
+        bench.act();
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        while bench.plugins.running[0].talks().tools_used() == 0 && std::time::Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(1));
+            bench.with(|plugins, ctx| drop(plugins.running[0].errands(ctx, 0.0)));
+        }
+        assert!(bench.plugins.running[0].talks().tools_used() > 0, "the pretend AI uses the tool");
+        lines_said(&bench)
+    };
+    assert_eq!(said(calls_of(|| Ai.ask(&talk()))), 1, "only what the player asked for");
+    assert_eq!(said(calls_of(|| Ai.automate(&talk()))), 2);
 }

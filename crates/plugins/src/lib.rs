@@ -51,11 +51,12 @@ pub mod rooms;
 pub mod settings;
 #[cfg(any(not(target_family = "wasm"), feature = "host"))]
 pub mod testing;
+pub mod tools;
 pub mod ui;
 pub mod windows;
 pub mod wire;
 
-pub use plugin_macros::{Choice, actions, events, image, part, plugin, saved, view};
+pub use plugin_macros::{Choice, ToolInput, actions, events, image, part, plugin, saved, view};
 #[doc(hidden)]
 pub use serde;
 
@@ -96,9 +97,10 @@ pub mod prelude {
     pub use crate::room::*;
     pub use crate::rooms::*;
     pub use crate::settings::Settings;
+    pub use crate::tools::{CatalogueTools, FloorTools, FurniTools, InventoryTools, RoomTools, ToolInput, UserTools, WiredTools};
     pub use crate::ui::{CanvasTouch, Cell, Choice, Gesture, Icon, Image, Point, Scrollbar, Side, Sight, Sketch, SlotTouch, Style, Tone, Ui};
     pub use crate::windows::{Page, ScreenPart};
-    pub use crate::{Choice, actions, events, image, log, part, plugin, saved, view};
+    pub use crate::{Choice, ToolInput, actions, events, image, log, part, plugin, saved, view};
     #[doc(hidden)]
-    pub use plugin_macros::{ask, command, confirm, every, key, menu, overlay, panel, settings, tab, toolbar, window};
+    pub use plugin_macros::{ask, command, confirm, every, key, menu, overlay, panel, settings, tab, tool, toolbar, window};
 }

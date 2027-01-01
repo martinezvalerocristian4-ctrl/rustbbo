@@ -467,6 +467,7 @@ impl Module<Client> for FriendBarModule {
             bar.follow(plans.shown().map(|(_, plan)| plan), &ctx.state.additions.friend_card);
             bar.rebuild(&self.friends, width, &boot.gamedata, self.message.as_ref().unwrap_or(&Node::default()));
             autosize(&mut bar.window, ui, &mut ctx.state.text);
+            bar.fit_friend();
             self.width = width;
             self.dirty = false;
             self.faces_ready = None;

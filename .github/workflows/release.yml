@@ -165,6 +165,13 @@ jobs:
             artifacts/*.minisig
             artifacts/CHANGELOG.md
 
+      - name: Tell Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          DISCORD_ROLE: "1588282715021508719"
+        run: bash .github/announce-release.sh "$TAG" artifacts/RELEASE_NOTES.md
+
   release-macos:
     name: add macos to the release
     needs: [build-macos, release]
